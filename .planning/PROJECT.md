@@ -24,7 +24,12 @@ To deliver mathematically, physically, and geometrically accurate visual simulat
 - ✓ Oscilloscope waveform plotter rendering voltage and current probe telemetry in real-time — v5.0
 
 ### Active
-- None (All current milestone requirements completed)
+- [ ] EM3D-01: 3D perspective viewport projection, wireframe cage axis box, and click-and-drag camera orbit rotation (pitch, yaw, zoom).
+- [ ] EM3D-02: Draggable/placeable 3D charges $(X, Y, Z)$ using sidebar sliders, rendered as shaded spheres.
+- [ ] EM3D-03: 3D RK2 path integration field lines tracing with depth opacity/thickness cues.
+- [ ] EM3D-04: Equipotential plane-slice 2D contour rendering (XY, YZ, XZ slices) using Marching Squares.
+- [ ] EM3D-05: 3D particle launcher turret placement, speed, and angles controls.
+- [ ] EM3D-06: 3D particle path RK4 solver tracing helical spirals around dynamic 3D B-field indicators.
 
 ### Out of Scope
 - AI explanations, tutors, or interactive chatbots inside the web UI — to keep client load minimal.

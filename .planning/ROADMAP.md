@@ -7,6 +7,7 @@
 - ✅ **v3.0 Wave Dynamics** - Phase 4 (Shipped 2026-06-01)
 - ✅ **v4.0 Fluids, Gravity & Thermodynamics** - Phase 5 (Shipped 2026-06-08)
 - ✅ **v5.0 Electromagnetism & Circuits** - Phases 6-10 (Shipped 2026-06-11)
+- 🚧 **v6.0 3D Fields & Projections** - Phases 11-12 (In Progress)
 
 ## Past Milestones (Archived)
 
@@ -40,6 +41,33 @@
 All Phase 6 through 10 objectives have been completed, verified, and shipped.
 See [Milestone v5.0 Roadmap Archive](file:///c:/Users/Anon/Desktop/Physics-Diagrams/.planning/milestones/v5.0-ROADMAP.md) and [Milestone v5.0 Requirements Archive](file:///c:/Users/Anon/Desktop/Physics-Diagrams/.planning/milestones/v5.0-REQUIREMENTS.md) for full completion details.
 
+## 🚧 v6.0 3D Fields & Projections (In Progress)
+
+**Milestone Goal:** Translate the static and kinematics vector solvers (electrostatics and Lorentz deflections) into 3D. Render interactive perspective projections, wireframe cages, and coordinate sliders.
+
+### Phase 11: 3D Viewport, Bounding Box Cage, & 3D Point Charges
+
+**Goal**: Implement the 3D camera projection engine, draw the wireframe cage, and place point charges inside the 3D volume, tracing fader E-field lines with depth cues.
+**Depends on**: Phase 10
+**Requirements**: EM3D-01, EM3D-02, EM3D-03
+**Success Criteria** (what must be TRUE):
+  1. Click-and-dragging rotates the camera angle, and scroll wheel zooms the projected 3D coordinate space.
+  2. Sidebar sliders place point charges at $(X, Y, Z)$ coordinates, rendering them as perspective spheres.
+  3. Electric field lines trace in 3D using RK2 path integration and draw with depth-faded lines.
+
+**Plans**: TBD
+
+### Phase 12: 3D Lorentz Deflection Gun & Potential Plane Slices
+
+**Goal**: Implement a 3D particle gun solver moving particles under 3D Lorentz kinematics, and plot equipotentials as 2D XY/YZ/XZ cross-section plane slices using Marching Squares.
+**Depends on**: Phase 11
+**Requirements**: EM3D-04, EM3D-05, EM3D-06
+**Success Criteria** (what must be TRUE):
+  1. The user can toggle XY, YZ, or XZ slices showing equipotential curves in 3D.
+  2. The particle gun is placed and aimed in 3D space, launching particles into 3D helical spirals.
+
+**Plans**: TBD
+
 ---
 
 ## Progress
@@ -56,6 +84,8 @@ See [Milestone v5.0 Roadmap Archive](file:///c:/Users/Anon/Desktop/Physics-Diagr
 | 8. Circuit Engine | v5.0 | 2/2 | Complete   | 2026-06-10 |
 | 9. Schematic UI | v5.0 | 2/2 | Complete | 2026-06-11 |
 | 10. Oscilloscope | v5.0 | 2/2 | Complete | 2026-06-11 |
+| 11. 3D Viewport & Charges | v6.0 | 0/0 | Not started | - |
+| 12. 3D Lorentz & Potentials | v6.0 | 0/0 | Not started | - |
 
 ---
 *Roadmap defined: 2026-06-10*
