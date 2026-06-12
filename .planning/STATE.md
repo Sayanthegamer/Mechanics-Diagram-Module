@@ -21,11 +21,11 @@ progress:
 See: .planning/PROJECT.md (updated 2026-06-10)
 
 **Core value:** To deliver mathematically, physically, and geometrically accurate visual simulations of physics concepts with premium aesthetic styling and real-time synchronized telemetry graphs.
-**Current focus:** Phase 12 — 3d-lorentz-gun-potential-slices
+**Current focus:** Phase 12 — 3d-lorentz-deflection-gun-potential-plane-slices
 
 ## Current Position
 
-Phase: 12 (3d-lorentz-gun-potential-slices) — NOT STARTED
+Phase: 12 (3d-lorentz-deflection-gun-potential-plane-slices) — NOT STARTED
 Plan: TBD
 Status: Ready for Phase 12 /gsd-discuss-phase
 Last activity: 2026-06-12 -- Phase 11 completed
