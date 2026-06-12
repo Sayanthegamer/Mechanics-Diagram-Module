@@ -22,14 +22,15 @@ To deliver mathematically, physically, and geometrically accurate visual simulat
 - ✓ Lorentz deflection tracer displaying trajectories of charged particles in uniform magnetic fields under Lorentz force kinematics — v5.0
 - ✓ Circuits solver engine calculating DC/AC currents and voltages in RLC networks with interactive switches — v5.0
 - ✓ Oscilloscope waveform plotter rendering voltage and current probe telemetry in real-time — v5.0
+- ✓ EM3D-01: 3D perspective viewport projection, wireframe cage axis box, and click-and-drag camera orbit rotation (pitch, yaw, zoom) — v6.0
+- ✓ EM3D-02: Draggable/placeable 3D charges $(X, Y, Z)$ using sidebar sliders, rendered as shaded spheres — v6.0
+- ✓ EM3D-03: 3D RK2 path integration field lines tracing with depth opacity/thickness cues — v6.0
+- ✓ EM3D-04: Equipotential plane-slice 2D contour rendering (XY, YZ, XZ slices) using Marching Squares — v6.0
+- ✓ EM3D-05: 3D particle launcher turret placement, speed, and angles controls — v6.0
+- ✓ EM3D-06: 3D particle path RK4 solver tracing helical spirals around dynamic 3D B-field indicators — v6.0
 
 ### Active
-- [ ] EM3D-01: 3D perspective viewport projection, wireframe cage axis box, and click-and-drag camera orbit rotation (pitch, yaw, zoom).
-- [ ] EM3D-02: Draggable/placeable 3D charges $(X, Y, Z)$ using sidebar sliders, rendered as shaded spheres.
-- [ ] EM3D-03: 3D RK2 path integration field lines tracing with depth opacity/thickness cues.
-- [ ] EM3D-04: Equipotential plane-slice 2D contour rendering (XY, YZ, XZ slices) using Marching Squares.
-- [ ] EM3D-05: 3D particle launcher turret placement, speed, and angles controls.
-- [ ] EM3D-06: 3D particle path RK4 solver tracing helical spirals around dynamic 3D B-field indicators.
+- None currently (Milestone v6.0 completes the initial physics sandbox roadmap).
 
 ### Out of Scope
 - AI explanations, tutors, or interactive chatbots inside the web UI — to keep client load minimal.
@@ -37,7 +38,7 @@ To deliver mathematically, physically, and geometrically accurate visual simulat
 - Server-side database, user logins, and cloud-saved custom layouts — offline-first static page.
 
 ## Context
-The project is built as a highly responsive single-page web app. It provides student/educator interactive controls via sidebars, dynamic code editor config overrides, and dual canvases. Milestone v5.0 (Electromagnetism & Circuits) is successfully completed and shipped.
+The project is built as a highly responsive single-page web app. It provides student/educator interactive controls via sidebars, dynamic code editor config overrides, and dual canvases. Milestone v6.0 (3D Fields & Projections) is successfully completed and shipped.
 
 ## Constraints
 - **Tech Stack**: Vanilla TypeScript + Vite + Vanilla CSS. No frontend UI frameworks (React, Vue, Svelte) and no TailwindCSS to maintain complete dependency-free control.
@@ -70,4 +71,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-06-10 after initialization*
+*Last updated: 2026-06-12 after v6.0 milestone*
