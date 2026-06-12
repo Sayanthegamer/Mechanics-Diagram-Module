@@ -875,8 +875,13 @@ export class EmDiagram {
 
     // Draw charges
     ctx.save();
-    for (const c of this.charges) {
-      const screenPos = this.project(c.x, c.y, c.z || 0);
+    const projectedCharges = this.charges.map(c => {
+      const proj = this.project(c.x, c.y, c.z || 0);
+      return { charge: c, proj };
+    });
+    projectedCharges.sort((a, b) => b.proj.zRot - a.proj.zRot);
+
+    for (const { charge: c, proj: screenPos } of projectedCharges) {
       const isSelected = c.id === selectedChargeId;
 
       // Draw dashed selection outline if selected
@@ -893,23 +898,44 @@ export class EmDiagram {
         ctx.restore();
       }
 
-      // Draw outer glowing circle
+      // Draw outer glowing circle with glossy radial gradient
       ctx.save();
-      const color = c.q >= 0 ? '#ef4444' : '#3b82f6';
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
+      const baseColor = c.q >= 0 ? '#ef4444' : '#3b82f6';
+      const radius = 14 * screenPos.scale3d;
+      const gradCx = screenPos.x - radius * 0.3;
+      const gradCy = screenPos.y - radius * 0.3;
+      
+      const grad = ctx.createRadialGradient(
+        gradCx, gradCy, 0,
+        screenPos.x, screenPos.y, radius
+      );
+
+      if (c.q >= 0) {
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.2, '#fca5a5');
+        grad.addColorStop(0.6, '#ef4444');
+        grad.addColorStop(1, '#7f1d1d');
+      } else {
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.2, '#93c5fd');
+        grad.addColorStop(0.6, '#3b82f6');
+        grad.addColorStop(1, '#1e3a8a');
+      }
+
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = baseColor;
       ctx.lineWidth = 2;
       ctx.shadowBlur = 6;
-      ctx.shadowColor = color;
+      ctx.shadowColor = baseColor;
 
       // Draw charge circle
       ctx.beginPath();
-      ctx.arc(screenPos.x, screenPos.y, 14 * screenPos.scale3d, 0, 2 * Math.PI);
+      ctx.arc(screenPos.x, screenPos.y, radius, 0, 2 * Math.PI);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
 
-      // Draw sign / label (+ or -)
+      // Draw sign / label (+ or -) overlay centered at the screen coordinates
       ctx.save();
       ctx.fillStyle = '#ffffff';
       ctx.font = `bold ${Math.round(16 * screenPos.scale3d)}px Outfit, sans-serif`;
