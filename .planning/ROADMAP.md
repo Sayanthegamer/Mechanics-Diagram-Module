@@ -55,7 +55,7 @@ See [Milestone v5.0 Roadmap Archive](file:///c:/Users/Anon/Desktop/Physics-Diagr
   2. Sidebar sliders place point charges at $(X, Y, Z)$ coordinates, rendering them as perspective spheres.
   3. Electric field lines trace in 3D using RK2 path integration and draw with depth-faded lines.
 
-**Plans**: TBD
+**Plans**: [11-01-PLAN](file:///c:/Users/Anon/Desktop/Physics-Diagrams/.planning/phases/11-3d-viewport-bounding-box-cage-3d-point-charges/11-01-PLAN.md) (Complete), [11-02-PLAN](file:///c:/Users/Anon/Desktop/Physics-Diagrams/.planning/phases/11-3d-viewport-bounding-box-cage-3d-point-charges/11-02-PLAN.md) (Complete)
 
 ### Phase 12: 3D Lorentz Deflection Gun & Potential Plane Slices
 
@@ -84,7 +84,7 @@ See [Milestone v5.0 Roadmap Archive](file:///c:/Users/Anon/Desktop/Physics-Diagr
 | 8. Circuit Engine | v5.0 | 2/2 | Complete   | 2026-06-10 |
 | 9. Schematic UI | v5.0 | 2/2 | Complete | 2026-06-11 |
 | 10. Oscilloscope | v5.0 | 2/2 | Complete | 2026-06-11 |
-| 11. 3D Viewport & Charges | v6.0 | 0/0 | Not started | - |
+| 11. 3D Viewport & Charges | v6.0 | 2/2 | Complete | 2026-06-12 |
 | 12. 3D Lorentz & Potentials | v6.0 | 0/0 | Not started | - |
 
 ---
