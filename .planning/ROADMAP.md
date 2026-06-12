@@ -87,6 +87,8 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 *   **Goal:** Implement the PN Junction Diode bias characteristics and the Half-wave/Full-wave rectifier circuit simulators.
 *   **Depends on:** Phase 14
 *   **Requirements:** SE-01, SE-02
+*   **Plans:** 1 plan
+    - [ ] 15-01-PLAN.md — Define types, SemiDiagram simulation, GraphModule extensions, and main integration.
 *   **Success Criteria:**
     1. Diode bias simulation renders dynamic charge carrier movement, depletion region scaling, and plots standard forward/reverse bias I-V curves.
     2. Rectifiers animate alternating current routing matching input frequency and plot input AC vs. output rectified DC waveforms.
