@@ -37,6 +37,9 @@ export class SemiDiagram {
   public t: number = 0;
   public vOut: number = 0;
   public activeDiodes: boolean[] = [false, false, false, false];
+  public generatorPhase: number = 0;
+  public loadPhase: number = 0;
+  public isConducting: boolean = false;
 
   // History buffer for oscilloscope YT plot
   public history: { t: number; vIn: number; vOut: number }[] = [];
@@ -81,6 +84,9 @@ export class SemiDiagram {
     this.t = 0;
     this.vOut = 0;
     this.activeDiodes = [false, false, false, false];
+    this.generatorPhase = 0;
+    this.loadPhase = 0;
+    this.isConducting = false;
     this.history = [];
     this.recombinations = [];
     this.isDraggingJunction = false;
@@ -330,6 +336,7 @@ export class SemiDiagram {
     
     // Diode conducts if source voltage exceeds the decayed capacitor voltage
     const isConducting = (vRect - drop) > vOutDecayed;
+    this.isConducting = isConducting;
 
     if (isConducting) {
       // Direct charging phase
@@ -340,6 +347,14 @@ export class SemiDiagram {
     }
     
     if (this.vOut < 0.0) this.vOut = 0.0;
+
+    // Update animation phases
+    const spacing = 22;
+    const genSpeed = this.isConducting ? 120 * (Math.abs(vIn) / vAmplitude) : 0;
+    this.generatorPhase = (this.generatorPhase + genSpeed * dt) % spacing;
+
+    const loadSpeed = 120 * (this.vOut / vAmplitude);
+    this.loadPhase = (this.loadPhase + loadSpeed * dt) % spacing;
 
     // Determine active diodes
     this.activeDiodes = [false, false, false, false];
@@ -577,7 +592,7 @@ export class SemiDiagram {
       ctx.stroke();
       this.drawResistor(sResT.x, sResT.y + 15, sResB.x, sResB.y - 15);
 
-      this.drawCurrentDotsHalfWave(dActive, sSource, sTopLeft, sDiodeL, sDiodeR, sCapT, sCapB, sResT, sResB, sBottomRight, sBottomLeft);
+      this.drawCurrentDotsHalfWave(sSource, sTopLeft, sDiodeL, sDiodeR, sCapT, sCapB, sResT, sResB, sBottomLeft);
 
     } else {
       // FULL WAVE BRIDGE RECTIFIER CIRCUIT
@@ -794,7 +809,6 @@ export class SemiDiagram {
 
   // --- Current Dots Animation ---
   private drawCurrentDotsHalfWave(
-    conducting: boolean,
     sSource: { x: number; y: number },
     sTopLeft: { x: number; y: number },
     sDiodeL: { x: number; y: number },
@@ -803,37 +817,33 @@ export class SemiDiagram {
     sCapB: { x: number; y: number },
     sResT: { x: number; y: number },
     sResB: { x: number; y: number },
-    sBottomRight: { x: number; y: number },
     sBottomLeft: { x: number; y: number }
   ) {
     const ctx = this.pc.ctx;
-    const dotPhase = (this.t * 35) % 15;
-    ctx.fillStyle = '#10b981';
+    
+    // 1. Draw Load Loop (always active, speed proportional to vOut)
+    const localLoop: { x: number; y: number }[] = [
+      sCapT,
+      sResT,
+      sResB,
+      sCapB,
+      sCapT
+    ];
+    this.drawDotsAlongPath(ctx, localLoop, this.loadPhase);
 
-    if (conducting) {
+    // 2. Draw Generator Loop (only active when conducting)
+    if (this.isConducting) {
       const pathPoints: { x: number; y: number }[] = [
         sSource,
         sTopLeft,
         sDiodeL,
         sDiodeR,
         sCapT,
-        sResT,
-        sResB,
         sCapB,
-        sBottomRight,
         sBottomLeft,
         sSource
       ];
-      this.drawDotsAlongPath(ctx, pathPoints, dotPhase);
-    } else {
-      const localLoop: { x: number; y: number }[] = [
-        sCapT,
-        sResT,
-        sResB,
-        sCapB,
-        sCapT
-      ];
-      this.drawDotsAlongPath(ctx, localLoop, dotPhase);
+      this.drawDotsAlongPath(ctx, pathPoints, this.generatorPhase);
     }
   }
 
@@ -851,58 +861,56 @@ export class SemiDiagram {
     sRailBP1: { x: number; y: number }
   ) {
     const ctx = this.pc.ctx;
-    const dotPhase = (this.t * 35) % 15;
-    ctx.fillStyle = '#10b981';
+    
+    // 1. Draw Load Loop (always active, speed proportional to vOut)
+    const localLoop: { x: number; y: number }[] = [
+      sCapT,
+      sResT,
+      sResB,
+      sCapB,
+      sCapT
+    ];
+    this.drawDotsAlongPath(ctx, localLoop, this.loadPhase);
 
     const freq = this.config.acFrequency;
     const vIn = Math.sin(2 * Math.PI * freq * this.t);
     const drop = 1.4;
 
-    if (vIn > drop) {
-      const pathPoints: { x: number; y: number }[] = [
-        sSource,
-        { x: sSource.x, y: sBridgeL.y + 10 },
-        sBridgeL,
-        sBridgeT,
-        sRailTP1,
-        sCapT,
-        sResT,
-        sResB,
-        sCapB,
-        sRailBP1,
-        sBridgeB,
-        sBridgeR,
-        { x: sSource.x, y: sBridgeR.y - 10 },
-        sSource
-      ];
-      this.drawDotsAlongPath(ctx, pathPoints, dotPhase);
-    } else if (vIn < -drop) {
-      const pathPoints: { x: number; y: number }[] = [
-        sSource,
-        { x: sSource.x, y: sBridgeR.y - 10 },
-        sBridgeR,
-        sBridgeT,
-        sRailTP1,
-        sCapT,
-        sResT,
-        sResB,
-        sCapB,
-        sRailBP1,
-        sBridgeB,
-        sBridgeL,
-        { x: sSource.x, y: sBridgeL.y + 10 },
-        sSource
-      ];
-      this.drawDotsAlongPath(ctx, pathPoints, dotPhase);
-    } else {
-      const localLoop: { x: number; y: number }[] = [
-        sCapT,
-        sResT,
-        sResB,
-        sCapB,
-        sCapT
-      ];
-      this.drawDotsAlongPath(ctx, localLoop, dotPhase);
+    // 2. Draw Generator Loop (only active when conducting)
+    if (this.isConducting) {
+      if (vIn > drop) {
+        const pathPoints: { x: number; y: number }[] = [
+          sSource,
+          { x: sSource.x, y: sBridgeL.y + 10 },
+          sBridgeL,
+          sBridgeT,
+          sRailTP1,
+          sCapT,
+          sCapB,
+          sRailBP1,
+          sBridgeB,
+          sBridgeR,
+          { x: sSource.x, y: sBridgeR.y - 10 },
+          sSource
+        ];
+        this.drawDotsAlongPath(ctx, pathPoints, this.generatorPhase);
+      } else if (vIn < -drop) {
+        const pathPoints: { x: number; y: number }[] = [
+          sSource,
+          { x: sSource.x, y: sBridgeR.y - 10 },
+          sBridgeR,
+          sBridgeT,
+          sRailTP1,
+          sCapT,
+          sCapB,
+          sRailBP1,
+          sBridgeB,
+          sBridgeL,
+          { x: sSource.x, y: sBridgeL.y + 10 },
+          sSource
+        ];
+        this.drawDotsAlongPath(ctx, pathPoints, this.generatorPhase);
+      }
     }
   }
 
