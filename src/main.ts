@@ -546,7 +546,7 @@ const PRESETS: Record<string, PhysicsConfig> = {
   'em-single': {
     type: 'em',
     charges: [
-      { id: 'q1', x: 0.0, y: 0.0, q: 2.0 }
+      { id: 'q1', x: 0.0, y: 0.0, z: 0.0, q: 2.0 }
     ],
     bField: 2.0,
     bFieldMode: 'symbols',
@@ -560,8 +560,8 @@ const PRESETS: Record<string, PhysicsConfig> = {
   'em-dipole': {
     type: 'em',
     charges: [
-      { id: 'q1', x: -1.5, y: 0.0, q: 2.0 },
-      { id: 'q2', x: 1.5, y: 0.0, q: -2.0 }
+      { id: 'q1', x: -1.5, y: 0.0, z: 0.0, q: 2.0 },
+      { id: 'q2', x: 1.5, y: 0.0, z: 0.0, q: -2.0 }
     ],
     bField: 2.0,
     bFieldMode: 'symbols',
@@ -575,10 +575,10 @@ const PRESETS: Record<string, PhysicsConfig> = {
   'em-quadrupole': {
     type: 'em',
     charges: [
-      { id: 'q1', x: -1.5, y: 1.5, q: 2.0 },
-      { id: 'q2', x: 1.5, y: 1.5, q: -2.0 },
-      { id: 'q3', x: -1.5, y: -1.5, q: -2.0 },
-      { id: 'q4', x: 1.5, y: -1.5, q: 2.0 }
+      { id: 'q1', x: -1.5, y: 1.5, z: 0.0, q: 2.0 },
+      { id: 'q2', x: 1.5, y: 1.5, z: 0.0, q: -2.0 },
+      { id: 'q3', x: -1.5, y: -1.5, z: 0.0, q: -2.0 },
+      { id: 'q4', x: 1.5, y: -1.5, z: 0.0, q: 2.0 }
     ],
     bField: 2.0,
     bFieldMode: 'symbols',
@@ -1847,7 +1847,7 @@ function renderSliders(config: PhysicsConfig) {
     addPosBtn.innerText = 'Add Positive (+q)';
     addPosBtn.addEventListener('click', () => {
       const newId = 'q_' + Date.now();
-      config.charges.push({ id: newId, x: 0, y: 0, q: 2.0 });
+      config.charges.push({ id: newId, x: 0, y: 0, z: 0.0, q: 2.0 });
       selectedChargeId = newId;
       applyConfig(config);
     });
@@ -1858,7 +1858,7 @@ function renderSliders(config: PhysicsConfig) {
     addNegBtn.innerText = 'Add Negative (-q)';
     addNegBtn.addEventListener('click', () => {
       const newId = 'q_' + Date.now();
-      config.charges.push({ id: newId, x: 0, y: 0, q: -2.0 });
+      config.charges.push({ id: newId, x: 0, y: 0, z: 0.0, q: -2.0 });
       selectedChargeId = newId;
       applyConfig(config);
     });
