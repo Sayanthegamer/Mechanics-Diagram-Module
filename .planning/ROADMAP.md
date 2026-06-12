@@ -17,18 +17,23 @@
 <summary>✅ v1.0 to v4.0 MVP & Physics Library Extensions - SHIPPED 2026-06-08</summary>
 
 ### Phase 1: Force Vector Systems & Cartesian Vectors
+
 - Shipped. Implemented 2D vector coordinates and nose-to-tail addition visualizers.
 
 ### Phase 2: Incline & Suspension Free-Body Diagrams
+
 - Shipped. Implemented block geometries, components drawing, and friction sliding systems.
 
 ### Phase 3: Simple Harmonic Motion Integrator
+
 - Shipped. Implemented vertical/horizontal spring damping and pendulum RK4 solvers.
 
 ### Phase 4: Wave Propagation & Interference
+
 - Shipped. Implemented transverse/longitudinal oscillators and standing wave nodes.
 
 ### Phase 5: Mechanics, Fluids, Orbits & Thermodynamics Playground
+
 - Shipped. Implemented collision sparks, Atwood pulleys, Stokes drag, Kepler sectors, Carnot cycle transitions, gas diffusion entropy, and live plots.
 
 </details>
@@ -37,18 +42,23 @@
 <summary>✅ v5.0 Electromagnetism & Circuits - SHIPPED 2026-06-11</summary>
 
 ### Phase 6: Electrostatics Sandbox
+
 - Shipped. Draggable charges, Coulomb field vectors/lines, equipotentials.
 
 ### Phase 7: Lorentz Force Tracer
+
 - Shipped. Trajectories under Lorentz force.
 
 ### Phase 8: RLC Solver Engine
+
 - Shipped. DC/AC transients.
 
 ### Phase 9: Schematic Breadboard Canvas
+
 - Shipped. Component layouts and parameter bindings.
 
 ### Phase 10: Oscilloscope waveforms Graph
+
 - Shipped. Telemetry probes plotting.
 
 </details>
@@ -57,9 +67,11 @@
 <summary>✅ v6.0 3D Fields & Projections - SHIPPED 2026-06-12</summary>
 
 ### Phase 11: 3D Viewport, Bounding Box Cage, & 3D Point Charges
+
 - Shipped. 3D perspective viewport grid cage, orbital camera controls, glossy spheres, Fibonacci RK2 electric field lines with depth cues.
 
 ### Phase 12: 3D Lorentz Deflection Gun & Potential Plane Slices
+
 - Shipped. 3D Lorentz particle trajectory RK4 solver, 3D turret aiming/repositioning controls, XY/YZ/XZ potential slices contour Marching Squares.
 
 </details>
@@ -70,9 +82,11 @@
 See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-ROADMAP.md)
 
 ### Phase 13: Faraday's & Lenz's Law Lab (Motional & Induced EMF)
+
 - Shipped. Sliding rails motional EMF laboratory and moving magnet-solenoid system.
 
 ### Phase 14: AC Generator & Mutual Induction (Transformers)
+
 - Shipped. 3D AC generator rotating coil, phasor telemetry plotter, and transformer iron core.
 
 </details>
@@ -84,16 +98,18 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 **Milestone Goal:** Build interactive simulations demonstrating semiconductor physics, p-n junction characteristics, BJT transistor models, and interactive logic gates sandboxes.
 
 ### Phase 15: PN Junction Diode & AC Rectifiers
+
 *   **Goal:** Implement the PN Junction Diode bias characteristics and the Half-wave/Full-wave rectifier circuit simulators.
 *   **Depends on:** Phase 14
 *   **Requirements:** SE-01, SE-02
-*   **Plans:** 1 plan
+*   **Plans:** 0/1 plans executed
     - [ ] 15-01-PLAN.md — Define types, SemiDiagram simulation, GraphModule extensions, and main integration.
 *   **Success Criteria:**
     1. Diode bias simulation renders dynamic charge carrier movement, depletion region scaling, and plots standard forward/reverse bias I-V curves.
     2. Rectifiers animate alternating current routing matching input frequency and plot input AC vs. output rectified DC waveforms.
 
 ### Phase 16: Zener Regulator & Optoelectronic Junctions
+
 *   **Goal:** Implement Zener diode voltage regulation and LED/Solar Cell optoelectronics.
 *   **Depends on:** Phase 15
 *   **Requirements:** SE-03, SE-04
@@ -102,6 +118,7 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
     2. LED visualizes colored photon emission under forward bias, and Solar Cell shows carrier generation and division from incoming light rays.
 
 ### Phase 17: Bipolar Junction Transistor (BJT) Characteristics
+
 *   **Goal:** Build the junction transistor simulator in Common Emitter configuration.
 *   **Depends on:** Phase 16
 *   **Requirements:** SE-05
@@ -110,6 +127,7 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
     2. Telemetry plotter draws BJT Input characteristics ($I_B$ vs $V_{BE}$) and Output characteristics ($I_C$ vs $V_{CE}$).
 
 ### Phase 18: Interactive Logic Gates Sandbox
+
 *   **Goal:** Construct the logic gate sandbox supporting standard gate components, interactive truth tables, and timing diagrams.
 *   **Depends on:** Phase 17
 *   **Requirements:** SE-06
@@ -137,7 +155,7 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 | 12. 3D Lorentz & Potentials | v6.0 | 2/2 | Complete | 2026-06-12 |
 | 13. Motional & Induced EMF | v7.0 | 1/1 | Complete | 2026-06-12 |
 | 14. AC Gen & Transformers | v7.0 | 1/1 | Complete | 2026-06-12 |
-| 15. Diode & Rectifiers | v8.0 | 0/1 | Pending | — |
+| 15. Diode & Rectifiers | v8.0 | 0/1 | Planned    |  |
 | 16. Zener & Opto Devices | v8.0 | 0/1 | Pending | — |
 | 17. BJT Transistors | v8.0 | 0/1 | Pending | — |
 | 18. Logic Gates Sandbox | v8.0 | 0/1 | Pending | — |
