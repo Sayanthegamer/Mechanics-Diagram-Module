@@ -66,7 +66,7 @@ See [Milestone v5.0 Roadmap Archive](file:///c:/Users/Anon/Desktop/Physics-Diagr
   1. The user can toggle XY, YZ, or XZ slices showing equipotential curves in 3D.
   2. The particle gun is placed and aimed in 3D space, launching particles into 3D helical spirals.
 
-**Plans**: TBD
+**Plans**: [12-01-PLAN](file:///c:/Users/Anon/Desktop/Physics-Diagrams/.planning/phases/12-3d-lorentz-deflection-gun-potential-plane-slices/12-01-PLAN.md), [12-02-PLAN](file:///c:/Users/Anon/Desktop/Physics-Diagrams/.planning/phases/12-3d-lorentz-deflection-gun-potential-plane-slices/12-02-PLAN.md)
 
 ---
 
