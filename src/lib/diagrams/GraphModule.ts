@@ -2,6 +2,7 @@ import type { ShmState } from './ShmDiagram';
 import type { FbdState } from './FbdDiagram';
 import type { FluidsState } from './FluidsDiagram';
 import type { ThermoDiagram } from './ThermoDiagram';
+import type { EmiState } from './EmiDiagram';
 
 export type GraphMode = 'kinematics' | 'energy' | 'phase-space' | 'pv-diagram' | 'ts-diagram' | 'oscilloscope-yt' | 'oscilloscope-xy';
 
@@ -344,6 +345,187 @@ export class GraphModule {
     this.ctx.beginPath();
     this.ctx.arc(sLastX, sLastY, 5, 0, 2 * Math.PI);
     this.ctx.fill();
+
+    this.ctx.restore();
+  }
+
+  // Draw EMI real-time graph (current, power, flux, emf vs time)
+  public drawEmi(history: EmiState[], mode: 'rails' | 'solenoid'): void {
+    this.clear();
+    if (history.length < 2) return;
+
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+
+    const axisColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)';
+    const gridColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const textColor = this.theme === 'dark' ? '#888' : '#666';
+
+    const padding = { top: 25, right: 20, bottom: 25, left: 45 };
+    const graphWidth = width - padding.left - padding.right;
+    const graphHeight = height - padding.top - padding.bottom;
+
+    this.ctx.save();
+
+    // 1. Draw Grid
+    this.ctx.strokeStyle = gridColor;
+    this.ctx.lineWidth = 1;
+    // Draw Y grid lines
+    const gridDivs = 4;
+    for (let i = 0; i <= gridDivs; i++) {
+      const gy = padding.top + (i / gridDivs) * graphHeight;
+      this.ctx.beginPath();
+      this.ctx.moveTo(padding.left, gy);
+      this.ctx.lineTo(width - padding.right, gy);
+      this.ctx.stroke();
+    }
+
+    // 2. Determine min/max bounds based on mode
+    let minVal = 0;
+    let maxVal = 0.01;
+
+    if (mode === 'rails') {
+      // Find min/max for Current, mechanical power, thermal power
+      history.forEach(pt => {
+        minVal = Math.min(minVal, pt.current, pt.pMech, pt.pHeat);
+        maxVal = Math.max(maxVal, pt.current, pt.pMech, pt.pHeat);
+      });
+    } else {
+      // Find min/max for Flux and EMF
+      history.forEach(pt => {
+        minVal = Math.min(minVal, pt.flux, pt.emf);
+        maxVal = Math.max(maxVal, pt.flux, pt.emf);
+      });
+    }
+
+    // Pad limits
+    const range = maxVal - minVal;
+    if (range < 0.001) {
+      maxVal += 0.5;
+      minVal -= 0.5;
+    } else {
+      maxVal += range * 0.1;
+      minVal -= range * 0.1;
+    }
+
+    // Draw equilibrium (zero) axis line if within bounds
+    if (minVal < 0 && maxVal > 0) {
+      const zeroY = padding.top + ((maxVal - 0) / (maxVal - minVal)) * graphHeight;
+      this.ctx.strokeStyle = this.theme === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)';
+      this.ctx.lineWidth = 1.5;
+      this.ctx.beginPath();
+      this.ctx.moveTo(padding.left, zeroY);
+      this.ctx.lineTo(width - padding.right, zeroY);
+      this.ctx.stroke();
+    }
+
+    // Draw borders & Y axis labels
+    this.ctx.strokeStyle = axisColor;
+    this.ctx.lineWidth = 1.5;
+    this.ctx.beginPath();
+    this.ctx.moveTo(padding.left, padding.top);
+    this.ctx.lineTo(padding.left, height - padding.bottom);
+    this.ctx.lineTo(width - padding.right, height - padding.bottom);
+    this.ctx.stroke();
+
+    this.ctx.font = '10px JetBrains Mono';
+    this.ctx.fillStyle = textColor;
+    this.ctx.textAlign = 'right';
+    // Max label
+    this.ctx.fillText(maxVal.toFixed(2), padding.left - 6, padding.top + 4);
+    // Min label
+    this.ctx.fillText(minVal.toFixed(2), padding.left - 6, height - padding.bottom);
+    // Middle label
+    this.ctx.fillText(((maxVal + minVal) / 2).toFixed(2), padding.left - 6, padding.top + graphHeight / 2 + 4);
+
+    // X Axis Label
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('Time (s)', padding.left + graphWidth / 2, height - padding.bottom + 18);
+
+    // Helpers to scale points
+    const getX = (idx: number) => padding.left + (idx / Math.max(1, history.length - 1)) * graphWidth;
+    const getY = (val: number) => padding.top + ((maxVal - val) / (maxVal - minVal)) * graphHeight;
+
+    // Plot curves
+    if (mode === 'rails') {
+      // 1. Current curve (Amber #f59e0b)
+      this.ctx.lineWidth = 2.0;
+      this.ctx.strokeStyle = '#f59e0b';
+      this.ctx.beginPath();
+      history.forEach((pt, i) => {
+        const sx = getX(i);
+        const sy = getY(pt.current);
+        if (i === 0) this.ctx.moveTo(sx, sy);
+        else this.ctx.lineTo(sx, sy);
+      });
+      this.ctx.stroke();
+
+      // 2. Mechanical Power P_mech (Green #10b981)
+      this.ctx.strokeStyle = '#10b981';
+      this.ctx.beginPath();
+      history.forEach((pt, i) => {
+        const sx = getX(i);
+        const sy = getY(pt.pMech);
+        if (i === 0) this.ctx.moveTo(sx, sy);
+        else this.ctx.lineTo(sx, sy);
+      });
+      this.ctx.stroke();
+
+      // 3. Electrical Power P_heat (Red #ef4444)
+      this.ctx.strokeStyle = '#ef4444';
+      this.ctx.beginPath();
+      history.forEach((pt, i) => {
+        const sx = getX(i);
+        const sy = getY(pt.pHeat);
+        if (i === 0) this.ctx.moveTo(sx, sy);
+        else this.ctx.lineTo(sx, sy);
+      });
+      this.ctx.stroke();
+
+      // Legend
+      this.ctx.font = 'bold 10px Outfit';
+      this.ctx.textAlign = 'left';
+      
+      this.ctx.fillStyle = '#f59e0b';
+      this.ctx.fillText('Current I (A)', padding.left + 10, padding.top - 10);
+      this.ctx.fillStyle = '#10b981';
+      this.ctx.fillText('Mech Power P_in (W)', padding.left + 110, padding.top - 10);
+      this.ctx.fillStyle = '#ef4444';
+      this.ctx.fillText('Joule Heat P_heat (W)', padding.left + 240, padding.top - 10);
+
+    } else {
+      // 1. Magnetic Flux (Cyan #06b6d4)
+      this.ctx.lineWidth = 2.0;
+      this.ctx.strokeStyle = '#06b6d4';
+      this.ctx.beginPath();
+      history.forEach((pt, i) => {
+        const sx = getX(i);
+        const sy = getY(pt.flux);
+        if (i === 0) this.ctx.moveTo(sx, sy);
+        else this.ctx.lineTo(sx, sy);
+      });
+      this.ctx.stroke();
+
+      // 2. EMF (Amber #f59e0b)
+      this.ctx.strokeStyle = '#f59e0b';
+      this.ctx.beginPath();
+      history.forEach((pt, i) => {
+        const sx = getX(i);
+        const sy = getY(pt.emf);
+        if (i === 0) this.ctx.moveTo(sx, sy);
+        else this.ctx.lineTo(sx, sy);
+      });
+      this.ctx.stroke();
+
+      // Legend
+      this.ctx.font = 'bold 10px Outfit';
+      this.ctx.textAlign = 'left';
+      
+      this.ctx.fillStyle = '#06b6d4';
+      this.ctx.fillText('Flux Φ (Wb)', padding.left + 10, padding.top - 10);
+      this.ctx.fillStyle = '#f59e0b';
+      this.ctx.fillText('Induced EMF ε (V)', padding.left + 110, padding.top - 10);
+    }
 
     this.ctx.restore();
   }

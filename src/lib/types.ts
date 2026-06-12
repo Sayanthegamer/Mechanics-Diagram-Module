@@ -1,4 +1,4 @@
-export type DiagramType = 'fbd' | 'vector' | 'shm' | 'wave' | 'mechanics' | 'fluids' | 'gravity' | 'thermo' | 'em' | 'circuit';
+export type DiagramType = 'fbd' | 'vector' | 'shm' | 'wave' | 'mechanics' | 'fluids' | 'gravity' | 'thermo' | 'em' | 'circuit' | 'emi';
 
 export interface BaseConfig {
   type: DiagramType;
@@ -251,7 +251,27 @@ export interface CircuitConfig extends BaseConfig {
   elements: any[];
 }
 
-export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig;
+// ------------------ ELECTROMAGNETIC INDUCTION (EMI) ------------------
+export interface EmiConfig extends BaseConfig {
+  type: 'emi';
+  mode: 'rails' | 'solenoid';
+  // Rails parameters
+  barMass: number; // kg
+  barLength: number; // m
+  resistance: number; // ohms
+  bField: number; // Tesla (positive is into page, negative is out of page)
+  appliedForce: number; // Newtons
+  // Solenoid parameters
+  springK: number; // N/m
+  magnetStrength: number; // Dipole moment factor
+  coilTurns: number; // N
+  solenoidRadius: number; // m
+  enableEmDamping: boolean;
+  springMode: boolean;
+}
+
+export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig | EmiConfig;
+
 
 
 
