@@ -28,21 +28,22 @@ To deliver mathematically, physically, and geometrically accurate visual simulat
 - ✓ EM3D-04: Equipotential plane-slice 2D contour rendering (XY, YZ, XZ slices) using Marching Squares — v6.0
 - ✓ EM3D-05: 3D particle launcher turret placement, speed, and angles controls — v6.0
 - ✓ EM3D-06: 3D particle path RK4 solver tracing helical spirals around dynamic 3D B-field indicators — v6.0
+- ✓ EMI-01 (Motional EMF Rails): Interactive sliding conductor bar of length $L$ moving at velocity $v$ on conductive rails within uniform magnetic field $B$, calculating braking force and power dissipation. — v7.0
+- ✓ EMI-02 (Moving Magnet & Coil): Magnet approached/oscillated through solenoid, computing flux change and current direction. — v7.0
+- ✓ EMI-03 (AC Generator Simulation): Rotating rectangular loop of area $A$ in uniform magnetic field $B$ rotating at $\omega$, producing sinusoidal EMF. — v7.0
+- ✓ EMI-04 (Phasor Telemetry Plotter): Synchronized phasor diagram rotating vector and sine wave plotter. — v7.0
+- ✓ EMI-05 (Transformer Core Model): Primary ($N_p$) and secondary ($N_s$) coils on iron core calculating AC steps. — v7.0
 
 ### Active
-- **EMI-01 (Motional EMF Rails):** Interactive sliding conductor bar of length $L$ moving at velocity $v$ on conductive rails within uniform magnetic field $B$, calculating braking force and power dissipation. — v7.0
-- **EMI-02 (Moving Magnet & Coil):** Magnet approached/oscillated through solenoid solenoid, computing flux change and current direction. — v7.0
-- **EMI-03 (AC Generator Simulation):** Rotating rectangular loop of area $A$ in uniform magnetic field $B$ rotating at $\omega$, producing sinusoidal EMF. — v7.0
-- **EMI-04 (Phasor Telemetry Plotter):** Synchronized phasor diagram rotating vector and sine wave plotter. — v7.0
-- **EMI-05 (Transformer Core Model):** Primary ($N_p$) and secondary ($N_s$) coils on iron core calculating AC steps. — v7.0
+*(none — ready for next milestone requirements planning)*
 
-### Out of Scope
+## Out of Scope
 - AI explanations, tutors, or interactive chatbots inside the web UI — to keep client load minimal.
 - PNG/SVG export or video exporting features — focus is purely interactive visualization.
 - Server-side database, user logins, and cloud-saved custom layouts — offline-first static page.
 
 ## Context
-The project is built as a highly responsive single-page web app. It provides student/educator interactive controls via sidebars, dynamic code editor config overrides, and dual canvases. Milestone v7.0 (Electromagnetic Induction & Advanced AC) is the current active focus.
+The project is built as a highly responsive single-page web app. It provides student/educator interactive controls via sidebars, dynamic code editor config overrides, and dual canvases. Milestone v7.0 (Electromagnetic Induction & Advanced AC) has been successfully shipped.
 
 ## Constraints
 - **Tech Stack**: Vanilla TypeScript + Vite + Vanilla CSS. No frontend UI frameworks (React, Vue, Svelte) and no TailwindCSS to maintain complete dependency-free control.
@@ -58,8 +59,7 @@ The project is built as a highly responsive single-page web app. It provides stu
 | Standardized degrees to radians | Uniformly handling angle parameters in degrees in the config and converting internally via `Math.PI / 180` simplifies JSON configuration | ✓ Good |
 
 ## Evolution
-
 This document evolves at phase transitions and milestone boundaries.
 
 ---
-*Last updated: 2026-06-12 after v7.0 milestone initialization*
+*Last updated: 2026-06-12 after v7.0 milestone closeout*
