@@ -1957,7 +1957,7 @@ function renderSliders(config: PhysicsConfig) {
         posInfo.style.fontSize = '13px';
         posInfo.style.marginBottom = '12px';
         posInfo.style.color = '#a1a1aa';
-        posInfo.innerHTML = `<span>Selected Charge: </span><strong>${charge.id}</strong><br/><span>Position: </span><strong>(${charge.x.toFixed(2)}m, ${charge.y.toFixed(2)}m)</strong>`;
+        posInfo.innerHTML = `<span>Selected Charge: </span><strong>${charge.id}</strong><br/><span>Position: </span><strong>(${charge.x.toFixed(2)}m, ${charge.y.toFixed(2)}m, ${charge.z.toFixed(2)}m)</strong>`;
         dynamicSliders.appendChild(posInfo);
 
         addSlider('Charge Magnitude (nC)', -10, 10, 1, charge.q, (v) => {
@@ -1972,6 +1972,11 @@ function renderSliders(config: PhysicsConfig) {
 
         addSlider('Position Y (m)', -6, 6, 0.1, charge.y, (v) => {
           charge.y = v;
+          applyConfig(config);
+        });
+
+        addSlider('Position Z (m)', -5, 5, 0.1, charge.z, (v) => {
+          charge.z = v;
           applyConfig(config);
         });
 
