@@ -993,7 +993,6 @@ function handleInteractionStart(clientX: number, clientY: number) {
       isDragging = true;
       dragTarget = clickedChargeId;
       selectedChargeId = clickedChargeId;
-      isPlaying = false;
       applyConfig(activeConfig);
       return;
     }
@@ -1003,7 +1002,6 @@ function handleInteractionStart(clientX: number, clientY: number) {
       isDragging = true;
       dragTarget = 'gun-base';
       selectedChargeId = null;
-      isPlaying = false;
       applyConfig(activeConfig);
       return;
     }
@@ -1018,7 +1016,6 @@ function handleInteractionStart(clientX: number, clientY: number) {
       isDragging = true;
       dragTarget = 'gun-barrel';
       selectedChargeId = null;
-      isPlaying = false;
       applyConfig(activeConfig);
       return;
     }

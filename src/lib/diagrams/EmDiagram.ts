@@ -103,8 +103,14 @@ export class EmDiagram {
   }
 
   public setConfig(config: EmConfig): void {
+    const isNew = this.config !== config;
     this.config = config;
-    this.resetState();
+    if (isNew) {
+      this.resetState();
+    } else {
+      // Just copy charges to reflect coordinate updates without clearing particles/history
+      this.charges = this.config.charges.map(c => ({ ...c }));
+    }
   }
 
   public resetState(): void {
