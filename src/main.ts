@@ -731,6 +731,12 @@ function init() {
   pCanvas.addEventListener('mousemove', (e) => handleInteractionMove(e.clientX, e.clientY));
   pCanvas.addEventListener('mouseup', handleInteractionEnd);
   pCanvas.addEventListener('mouseleave', handleInteractionEnd);
+  pCanvas.addEventListener('wheel', (e) => {
+    if (activeConfig.type === 'em') {
+      e.preventDefault();
+      emDiagram.cameraDistance = Math.max(5.0, Math.min(50.0, emDiagram.cameraDistance + e.deltaY * 0.05));
+    }
+  }, { passive: false });
 
   pCanvas.addEventListener('touchstart', (e) => {
     if (e.touches.length > 0) {
@@ -803,7 +809,10 @@ function handleInteractionStart(clientX: number, clientY: number) {
   const rect = pc.canvas.getBoundingClientRect();
   const sx = clientX - rect.left;
   const sy = clientY - rect.top;
-  const p = pc.toPhysics(sx, sy);
+  let p = pc.toPhysics(sx, sy);
+  if (activeConfig.type === 'em') {
+    p = emDiagram.unprojectToZ0(sx, sy);
+  }
 
   if (activeConfig.type === 'vector') {
     const { vectors, operation } = activeConfig;
@@ -958,8 +967,9 @@ function handleInteractionStart(clientX: number, clientY: number) {
     const { charges } = activeConfig;
     let clickedChargeId: string | null = null;
     for (const c of charges) {
-      const dist = Math.sqrt((p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y));
-      if (dist < 0.4) {
+      const screenPos = emDiagram.project(c.x, c.y, c.z || 0);
+      const dist = Math.sqrt((sx - screenPos.x) * (sx - screenPos.x) + (sy - screenPos.y) * (sy - screenPos.y));
+      if (dist < 18) {
         clickedChargeId = c.id;
         break;
       }
@@ -972,15 +982,36 @@ function handleInteractionStart(clientX: number, clientY: number) {
       applyConfig(activeConfig);
       return;
     }
-    const gunTarget = emDiagram.getGunDragTarget(p);
-    if (gunTarget) {
+    const gunScreen = emDiagram.project(activeConfig.gunX, activeConfig.gunY, 0);
+    const distGun = Math.sqrt((sx - gunScreen.x) * (sx - gunScreen.x) + (sy - gunScreen.y) * (sy - gunScreen.y));
+    if (distGun < 20) {
       isDragging = true;
-      dragTarget = gunTarget;
+      dragTarget = 'gun-base';
       selectedChargeId = null;
       isPlaying = false;
       applyConfig(activeConfig);
       return;
     }
+
+    const angleRad = activeConfig.gunAngle * Math.PI / 180;
+    const barrelLen = 0.8;
+    const tipX = activeConfig.gunX + Math.cos(angleRad) * barrelLen;
+    const tipY = activeConfig.gunY + Math.sin(angleRad) * barrelLen;
+    const tipScreen = emDiagram.project(tipX, tipY, 0);
+    const distTip = Math.sqrt((sx - tipScreen.x) * (sx - tipScreen.x) + (sy - tipScreen.y) * (sy - tipScreen.y));
+    if (distTip < 20) {
+      isDragging = true;
+      dragTarget = 'gun-barrel';
+      selectedChargeId = null;
+      isPlaying = false;
+      applyConfig(activeConfig);
+      return;
+    }
+
+    isDragging = true;
+    dragTarget = 'rotate-camera';
+    lastPanX = clientX;
+    lastPanY = clientY;
     selectedChargeId = null;
     applyConfig(activeConfig);
   } else if (activeConfig.type === 'circuit') {
@@ -1037,7 +1068,10 @@ function handleInteractionMove(clientX: number, clientY: number) {
   const rect = pc.canvas.getBoundingClientRect();
   const sx = clientX - rect.left;
   const sy = clientY - rect.top;
-  const p = pc.toPhysics(sx, sy);
+  let p = pc.toPhysics(sx, sy);
+  if (activeConfig.type === 'em') {
+    p = emDiagram.unprojectToZ0(sx, sy);
+  }
 
   if (isDragging && dragTarget) {
     pc.canvas.style.cursor = 'grabbing';
@@ -1048,6 +1082,14 @@ function handleInteractionMove(clientX: number, clientY: number) {
       pc.panX += dx;
       pc.panY += dy;
       pc.resetOrigin();
+      lastPanX = clientX;
+      lastPanY = clientY;
+    } else if (dragTarget === 'rotate-camera') {
+      const dx = clientX - lastPanX;
+      const dy = clientY - lastPanY;
+      emDiagram.cameraYaw = (emDiagram.cameraYaw + dx * 0.5) % 360;
+      if (emDiagram.cameraYaw < 0) emDiagram.cameraYaw += 360;
+      emDiagram.cameraPitch = Math.max(-85, Math.min(85, emDiagram.cameraPitch - dy * 0.5));
       lastPanX = clientX;
       lastPanY = clientY;
     } else if (activeConfig.type === 'vector') {
@@ -1265,15 +1307,24 @@ function handleInteractionMove(clientX: number, clientY: number) {
     } else if (activeConfig.type === 'em') {
       const { charges } = activeConfig;
       for (const c of charges) {
-        const dist = Math.sqrt((p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y));
-        if (dist < 0.4) {
+        const screenPos = emDiagram.project(c.x, c.y, c.z || 0);
+        const dist = Math.sqrt((sx - screenPos.x) * (sx - screenPos.x) + (sy - screenPos.y) * (sy - screenPos.y));
+        if (dist < 18) {
           hover = true;
           break;
         }
       }
-      if (emDiagram.getGunDragTarget(p)) {
-        hover = true;
-      }
+      const gunScreen = emDiagram.project(activeConfig.gunX, activeConfig.gunY, 0);
+      const distGun = Math.sqrt((sx - gunScreen.x) * (sx - gunScreen.x) + (sy - gunScreen.y) * (sy - gunScreen.y));
+      if (distGun < 20) hover = true;
+
+      const angleRad = activeConfig.gunAngle * Math.PI / 180;
+      const barrelLen = 0.8;
+      const tipX = activeConfig.gunX + Math.cos(angleRad) * barrelLen;
+      const tipY = activeConfig.gunY + Math.sin(angleRad) * barrelLen;
+      const tipScreen = emDiagram.project(tipX, tipY, 0);
+      const distTip = Math.sqrt((sx - tipScreen.x) * (sx - tipScreen.x) + (sy - tipScreen.y) * (sy - tipScreen.y));
+      if (distTip < 20) hover = true;
     }
     pc.canvas.style.cursor = hover ? 'grab' : 'default';
   }
@@ -1307,6 +1358,12 @@ function loadPreset(name: string) {
     pc.panX = 0;
     pc.panY = 0;
     pc.resetOrigin();
+  }
+
+  if (activeConfig.type === 'em' && emDiagram) {
+    emDiagram.cameraPitch = -20;
+    emDiagram.cameraYaw = 45;
+    emDiagram.cameraDistance = 15;
   }
 
   applyConfig(activeConfig);

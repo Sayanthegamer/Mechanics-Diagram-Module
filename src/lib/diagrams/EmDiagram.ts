@@ -64,6 +64,36 @@ export class EmDiagram {
     };
   }
 
+  /**
+   * Unprojects 2D screen coordinates to 3D physics coordinates on the Z=0 plane
+   */
+  public unprojectToZ0(sx: number, sy: number): { x: number; y: number } {
+    const yawRad = (this.cameraYaw * Math.PI) / 180;
+    const pitchRad = (this.cameraPitch * Math.PI) / 180;
+
+    const xProj = (sx - this.pc.originX) / this.pc.scale;
+    const yProj = (this.pc.originY - sy) / this.pc.scale;
+
+    const tanPitch = Math.tan(pitchRad);
+    const cosPitch = Math.cos(pitchRad);
+    const tanYaw = Math.tan(yawRad);
+
+    const A = yProj * tanPitch + (xProj * tanYaw) / (Math.abs(cosPitch) < 1e-4 ? 1e-4 : cosPitch);
+    const scale3d = 1.0 - A / this.cameraDistance;
+
+    // Safety: clamp scale3d to avoid division by zero
+    const k = Math.max(0.1, scale3d);
+
+    const xRot = xProj / k;
+    const yRot = yProj / k;
+
+    const cosYaw = Math.cos(yawRad);
+    const x = xRot / (Math.abs(cosYaw) < 1e-4 ? 1e-4 : cosYaw);
+    const y = (yRot + x * Math.sin(yawRad) * Math.sin(pitchRad)) / (Math.abs(cosPitch) < 1e-4 ? 1e-4 : cosPitch);
+
+    return { x, y };
+  }
+
   // Constants
   private readonly ke: number = 10.0; // Coulomb's constant
   private readonly epsilonSq: number = 0.04; // Softening factor (eps = 0.2)
