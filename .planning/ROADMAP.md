@@ -9,6 +9,7 @@
 - ✅ **v5.0 Electromagnetism & Circuits** — Phases 6-10 (Shipped 2026-06-11)
 - ✅ **v6.0 3D Fields & Projections** — Phases 11-12 (Shipped 2026-06-12)
 - ✅ **v7.0 Electromagnetic Induction & Advanced AC** — Phases 13-14 (Shipped 2026-06-12)
+- 🚀 **v8.0 Semiconductor Electronics & Logic Gates** — Phases 15-18 (Active)
 
 ## Past Milestones (Archived)
 
@@ -78,6 +79,44 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 
 ---
 
+## 🚀 v8.0 Semiconductor Electronics & Logic Gates (Active)
+
+**Milestone Goal:** Build interactive simulations demonstrating semiconductor physics, p-n junction characteristics, BJT transistor models, and interactive logic gates sandboxes.
+
+### Phase 15: PN Junction Diode & AC Rectifiers
+*   **Goal:** Implement the PN Junction Diode bias characteristics and the Half-wave/Full-wave rectifier circuit simulators.
+*   **Depends on:** Phase 14
+*   **Requirements:** SE-01, SE-02
+*   **Success Criteria:**
+    1. Diode bias simulation renders dynamic charge carrier movement, depletion region scaling, and plots standard forward/reverse bias I-V curves.
+    2. Rectifiers animate alternating current routing matching input frequency and plot input AC vs. output rectified DC waveforms.
+
+### Phase 16: Zener Regulator & Optoelectronic Junctions
+*   **Goal:** Implement Zener diode voltage regulation and LED/Solar Cell optoelectronics.
+*   **Depends on:** Phase 15
+*   **Requirements:** SE-03, SE-04
+*   **Success Criteria:**
+    1. Zener regulator shows voltage regulation stability under load sweep tests.
+    2. LED visualizes colored photon emission under forward bias, and Solar Cell shows carrier generation and division from incoming light rays.
+
+### Phase 17: Bipolar Junction Transistor (BJT) Characteristics
+*   **Goal:** Build the junction transistor simulator in Common Emitter configuration.
+*   **Depends on:** Phase 16
+*   **Requirements:** SE-05
+*   **Success Criteria:**
+    1. Transistor schematic visualizes base, emitter, and collector carrier currents ($I_B, I_E, I_C$).
+    2. Telemetry plotter draws BJT Input characteristics ($I_B$ vs $V_{BE}$) and Output characteristics ($I_C$ vs $V_{CE}$).
+
+### Phase 18: Interactive Logic Gates Sandbox
+*   **Goal:** Construct the logic gate sandbox supporting standard gate components, interactive truth tables, and timing diagrams.
+*   **Depends on:** Phase 17
+*   **Requirements:** SE-06
+*   **Success Criteria:**
+    1. Sandbox allows dragging/wiring gates (AND, OR, NOT, NAND, NOR, XOR) with clickable toggles and bulb outputs.
+    2. Displays synchronized real-time truth tables and high/low logic level timing diagrams.
+
+---
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -96,6 +135,10 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 | 12. 3D Lorentz & Potentials | v6.0 | 2/2 | Complete | 2026-06-12 |
 | 13. Motional & Induced EMF | v7.0 | 1/1 | Complete | 2026-06-12 |
 | 14. AC Gen & Transformers | v7.0 | 1/1 | Complete | 2026-06-12 |
+| 15. Diode & Rectifiers | v8.0 | 0/1 | Pending | — |
+| 16. Zener & Opto Devices | v8.0 | 0/1 | Pending | — |
+| 17. BJT Transistors | v8.0 | 0/1 | Pending | — |
+| 18. Logic Gates Sandbox | v8.0 | 0/1 | Pending | — |
 
 ---
 *Roadmap updated: 2026-06-12 after Phase 14 completion*
