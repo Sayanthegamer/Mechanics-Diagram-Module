@@ -6,16 +6,16 @@
 ## v6.0 Requirements: 3D Fields & Projections
 
 ### 3D Viewport & Camera
-- [ ] **EM3D-01**: Implement a 3D perspective projection matrix in vanilla TS. Render a 3D wireframe bounding box grid cage with coordinate axes, and support mouse drag controls to rotate camera pitch/yaw and scroll wheel to zoom.
+- [x] **EM3D-01**: Implement a 3D perspective projection matrix in vanilla TS. Render a 3D wireframe bounding box grid cage with coordinate axes, and support mouse drag controls to rotate camera pitch/yaw and scroll wheel to zoom.
 
 ### 3D Electrostatics Sandbox
-- [ ] **EM3D-02**: Support adding/deleting positive and negative charges in 3D space $(X, Y, Z)$ using sidebar sliders, rendering them as 3D projected spheres.
-- [ ] **EM3D-03**: Trace electric field lines in 3D space using midpoint RK2 path integration, rendering them with perspective depth cues (thinner/fader lines for points deeper in the Z-axis).
-- [ ] **EM3D-04**: Calculate 3D potential fields and render equipotential contours as toggleable 2D plane slices (XY, YZ, or XZ cross-sections) using Marching Squares.
+- [x] **EM3D-02**: Support adding/deleting positive and negative charges in 3D space $(X, Y, Z)$ using sidebar sliders, rendering them as 3D projected spheres.
+- [x] **EM3D-03**: Trace electric field lines in 3D space using midpoint RK2 path integration, rendering them with perspective depth cues (thinner/fader lines for points deeper in the Z-axis).
+- [x] **EM3D-04**: Calculate 3D potential fields and render equipotential contours as toggleable 2D plane slices (XY, YZ, or XZ cross-sections) using Marching Squares.
 
 ### 3D Lorentz Deflection Tracer
-- [ ] **EM3D-05**: Reposition the particle gun launcher in 3D space $(X, Y, Z)$, aim launch speed/direction angles, and fire particles under 3D Lorentz force numerical steps ($F = q(E + v \times B)$).
-- [ ] **EM3D-06**: Solve and trace particle trajectories in 3D space (spirals, helices, cycloids) using RK4 numerical integration and project trails in perspective.
+- [x] **EM3D-05**: Reposition the particle gun launcher in 3D space $(X, Y, Z)$, aim launch speed/direction angles, and fire particles under 3D Lorentz force numerical steps ($F = q(E + v \times B)$).
+- [x] **EM3D-06**: Solve and trace particle trajectories in 3D space (spirals, helices, cycloids) using RK4 numerical integration and project trails in perspective.
 
 ## Out of Scope
 - Direct mouse raycasting/grabbing of charges in 3D space (sidebar coordinates sliders are used instead to prevent depth ambiguity).
@@ -26,12 +26,12 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| EM3D-01 | Phase 11 | Proposed |
-| EM3D-02 | Phase 11 | Proposed |
-| EM3D-03 | Phase 11 | Proposed |
-| EM3D-04 | Phase 12 | Proposed |
-| EM3D-05 | Phase 12 | Proposed |
-| EM3D-06 | Phase 12 | Proposed |
+| EM3D-01 | Phase 11 | Complete |
+| EM3D-02 | Phase 11 | Complete |
+| EM3D-03 | Phase 11 | Complete |
+| EM3D-04 | Phase 12 | Complete |
+| EM3D-05 | Phase 12 | Complete |
+| EM3D-06 | Phase 12 | Complete |
 
 **Coverage:**
 - v6.0 requirements: 6 total
