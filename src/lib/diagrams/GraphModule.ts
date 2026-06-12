@@ -350,9 +350,13 @@ export class GraphModule {
   }
 
   // Draw EMI real-time graph (current, power, flux, emf vs time)
-  public drawEmi(history: EmiState[], mode: 'rails' | 'solenoid'): void {
+  public drawEmi(history: EmiState[], mode: 'rails' | 'solenoid' | 'generator' | 'transformer'): void {
     this.clear();
     if (history.length < 2) return;
+    if (mode === 'generator' || mode === 'transformer') {
+      this.drawEmiPhasors(history);
+      return;
+    }
 
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;
@@ -526,6 +530,171 @@ export class GraphModule {
       this.ctx.fillStyle = '#f59e0b';
       this.ctx.fillText('Induced EMF ε (V)', padding.left + 110, padding.top - 10);
     }
+
+    this.ctx.restore();
+  }
+
+  private drawEmiPhasors(history: EmiState[]): void {
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+
+    const axisColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)';
+    const gridColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const textColor = this.theme === 'dark' ? '#888' : '#666';
+
+    // Left 30% for phasors, Right 70% for graph
+    const phasorWidth = width * 0.3;
+    const padding = { top: 25, right: 20, bottom: 25, left: phasorWidth + 45 };
+    const graphWidth = width - padding.left - padding.right;
+    const graphHeight = height - padding.top - padding.bottom;
+
+    this.ctx.save();
+
+    // 1. Determine min/max bounds
+    let minVal = 0;
+    let maxVal = 0.01;
+    history.forEach(pt => {
+      minVal = Math.min(minVal, pt.flux, pt.emf, pt.current);
+      maxVal = Math.max(maxVal, pt.flux, pt.emf, pt.current);
+    });
+
+    const range = maxVal - minVal;
+    if (range < 0.001) { maxVal += 0.5; minVal -= 0.5; } 
+    else { maxVal += range * 0.1; minVal -= range * 0.1; }
+
+    const getX = (idx: number) => padding.left + (idx / Math.max(1, history.length - 1)) * graphWidth;
+    const getY = (val: number) => padding.top + ((maxVal - val) / (maxVal - minVal)) * graphHeight;
+
+    // Draw Graph Grid & Axes
+    this.ctx.strokeStyle = gridColor;
+    this.ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const gy = padding.top + (i / 4) * graphHeight;
+      this.ctx.beginPath();
+      this.ctx.moveTo(padding.left, gy);
+      this.ctx.lineTo(width - padding.right, gy);
+      this.ctx.stroke();
+    }
+
+    if (minVal < 0 && maxVal > 0) {
+      const zeroY = getY(0);
+      this.ctx.strokeStyle = this.theme === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)';
+      this.ctx.lineWidth = 1.5;
+      this.ctx.beginPath();
+      this.ctx.moveTo(padding.left, zeroY);
+      this.ctx.lineTo(width - padding.right, zeroY);
+      this.ctx.stroke();
+    }
+
+    this.ctx.strokeStyle = axisColor;
+    this.ctx.lineWidth = 1.5;
+    this.ctx.beginPath();
+    this.ctx.moveTo(padding.left, padding.top);
+    this.ctx.lineTo(padding.left, height - padding.bottom);
+    this.ctx.lineTo(width - padding.right, height - padding.bottom);
+    this.ctx.stroke();
+
+    this.ctx.font = '10px JetBrains Mono';
+    this.ctx.fillStyle = textColor;
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText(maxVal.toFixed(2), padding.left - 6, padding.top + 4);
+    this.ctx.fillText(minVal.toFixed(2), padding.left - 6, height - padding.bottom);
+
+    // Plot Curves
+    const plotCurve = (getField: (s: EmiState) => number, color: string) => {
+      this.ctx.lineWidth = 2.0;
+      this.ctx.strokeStyle = color;
+      this.ctx.beginPath();
+      history.forEach((pt, i) => {
+        const sx = getX(i);
+        const sy = getY(getField(pt));
+        if (i === 0) this.ctx.moveTo(sx, sy);
+        else this.ctx.lineTo(sx, sy);
+      });
+      this.ctx.stroke();
+    };
+
+    plotCurve(pt => pt.flux, '#06b6d4'); // Cyan
+    plotCurve(pt => pt.emf, '#f59e0b'); // Amber
+    plotCurve(pt => pt.current, '#eab308'); // Yellow
+
+    // Current Phasor state
+    const currentPt = history[history.length - 1];
+    
+    // Draw Phasor Circle (Left side)
+    const cx = phasorWidth / 2;
+    const cy = padding.top + graphHeight / 2;
+    const r = Math.min(cx - 20, graphHeight / 2);
+
+    this.ctx.strokeStyle = axisColor;
+    this.ctx.lineWidth = 1.5;
+    this.ctx.beginPath();
+    this.ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    this.ctx.stroke();
+    
+    // Crosshairs
+    this.ctx.beginPath();
+    this.ctx.moveTo(cx - r, cy);
+    this.ctx.lineTo(cx + r, cy);
+    this.ctx.moveTo(cx, cy - r);
+    this.ctx.lineTo(cx, cy + r);
+    this.ctx.stroke();
+
+    // Draw Phasor Vectors and guide lines
+    const drawPhasor = (key: 'flux' | 'emf' | 'current', color: string, isCos: boolean = false) => {
+      const val = currentPt[key];
+      const theta = currentPt.x;
+      
+      let amplitude = 0;
+      history.forEach(pt => amplitude = Math.max(amplitude, Math.abs(pt[key])));
+      
+      this.ctx.strokeStyle = color;
+      this.ctx.lineWidth = 2.5;
+      this.ctx.beginPath();
+      
+      // Let's use simple proportional radius
+      const R_scaled = r * (amplitude / maxVal);
+      
+      // The requirement: "Dashed lines connecting the tips of rotating vectors on the left to the corresponding start points of the sine waves"
+      const tip_y = getY(val);
+      const tip_x = cx + R_scaled * Math.cos(isCos ? theta : theta - Math.PI/2); // Just use something that rotates
+      
+      this.ctx.moveTo(cx, cy);
+      this.ctx.lineTo(tip_x, tip_y);
+      this.ctx.stroke();
+
+      // Guide line
+      this.ctx.beginPath();
+      this.ctx.setLineDash([4, 4]);
+      this.ctx.strokeStyle = `${color}88`; // slightly transparent
+      this.ctx.lineWidth = 1;
+      this.ctx.moveTo(tip_x, tip_y);
+      this.ctx.lineTo(padding.left, tip_y);
+      this.ctx.stroke();
+      this.ctx.setLineDash([]);
+      
+      // Arrow head at tip
+      this.ctx.fillStyle = color;
+      this.ctx.beginPath();
+      this.ctx.arc(tip_x, tip_y, 3, 0, Math.PI * 2);
+      this.ctx.fill();
+    };
+
+    // $\Phi$ (Cyan), EMF $e$ (Amber), and Current $I$ (Yellow).
+    // Flux is cosine, Emf is sine
+    drawPhasor('flux', '#06b6d4', true);
+    drawPhasor('emf', '#f59e0b', false);
+    drawPhasor('current', '#eab308', false);
+
+    // Legend
+    this.ctx.font = 'bold 10px Outfit';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillStyle = '#06b6d4';
+    this.ctx.fillText('Flux Φ', padding.left + 10, padding.top - 10);
+    this.ctx.fillStyle = '#f59e0b';
+    this.ctx.fillText('EMF ε', padding.left + 80, padding.top - 10);
+    this.ctx.fillStyle = '#eab308';
+    this.ctx.fillText('Current I', padding.left + 150, padding.top - 10);
 
     this.ctx.restore();
   }

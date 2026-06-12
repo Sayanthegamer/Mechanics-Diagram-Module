@@ -78,8 +78,12 @@ export class EmiDiagram {
 
     if (this.config.mode === 'rails') {
       this.stepRails(dt);
-    } else {
+    } else if (this.config.mode === 'solenoid') {
       this.stepSolenoid(dt);
+    } else if (this.config.mode === 'generator') {
+      this.stepGenerator(dt);
+    } else if (this.config.mode === 'transformer') {
+      this.stepTransformer(dt);
     }
 
     // Keep history logs within the ceiling
@@ -174,7 +178,13 @@ export class EmiDiagram {
         if (enableEmDamping) {
           const dPhiDx = getDPhiDx(posX);
           // F_damping = - (dPhi/dx)^2 * v / R_coil (assume R_coil = 1.0)
-          fEm = -dPhiDx * dPhiDx * velV * 50.0;
+          fEm = -dPhiDx * dPhiDx * velV * 1.5;
+          
+          // Prevent numerical explosion at small solenoid radius / high turn configurations
+          const maxEmForce = 50.0;
+          if (Math.abs(fEm) > maxEmForce) {
+            fEm = Math.sign(fEm) * maxEmForce;
+          }
         }
 
         return (fSpring + fAir + fEm) / m;
@@ -209,6 +219,41 @@ export class EmiDiagram {
     this.flux = C / Math.pow(Rc * Rc + this.x * this.x, 1.5);
     this.emf = -dPhiDx * this.v * 5.0; // scale factor for UI visuals
     this.current = this.emf / 1.0; // Resistance is 1.0 Ohm
+    this.pMech = 0;
+    this.pHeat = this.current * this.current;
+  }
+
+  private stepGenerator(dt: number): void {
+    const { generatorSpeed, bField, coilTurns } = this.config;
+    this.v = generatorSpeed; 
+    this.x = (this.x + this.v * dt) % (2 * Math.PI);
+    
+    const A = 1.0; 
+    this.flux = bField * A * coilTurns * Math.cos(this.x);
+    this.emf = bField * A * coilTurns * this.v * Math.sin(this.x);
+    this.current = this.emf / 1.0; 
+    this.pMech = Math.abs(this.emf * this.current);
+    this.pHeat = this.current * this.current;
+  }
+
+  private stepTransformer(dt: number): void {
+    const { acFrequency, primaryTurns, secondaryTurns, couplingEfficiency } = this.config;
+    // x will represent time Phase for sine wave
+    const omega = 2 * Math.PI * acFrequency;
+    this.x = (this.x + omega * dt) % (2 * Math.PI);
+    this.v = omega;
+
+    // V_p(t) = 5.0 * sin(2*pi*f*t)
+    const V_p = 5.0 * Math.sin(this.x);
+    const n_p = Math.max(1, primaryTurns);
+    const turnsRatio = secondaryTurns / n_p;
+    
+    const V_s = V_p * turnsRatio * couplingEfficiency;
+    const I_s = V_s / 1.0;
+    
+    this.emf = V_s;
+    this.current = I_s;
+    this.flux = -5.0 * Math.cos(this.x); // Flux lags voltage by 90 degrees
     this.pMech = 0;
     this.pHeat = this.current * this.current;
   }
@@ -250,8 +295,12 @@ export class EmiDiagram {
 
     if (this.config.mode === 'rails') {
       this.drawRails();
-    } else {
+    } else if (this.config.mode === 'solenoid') {
       this.drawSolenoid();
+    } else if (this.config.mode === 'generator') {
+      this.drawGenerator();
+    } else if (this.config.mode === 'transformer') {
+      this.drawTransformer();
     }
   }
 
@@ -591,6 +640,192 @@ export class EmiDiagram {
       );
     }
 
+    ctx.restore();
+  }
+
+  private project3D(x: number, y: number, z: number): { x: number, y: number } {
+    // Fixed isometric angles: pitch = 20°, yaw = -35°
+    const pitch = 20 * Math.PI / 180;
+    const yaw = -35 * Math.PI / 180;
+    
+    // Rotate around Y (yaw)
+    const x1 = x * Math.cos(yaw) - z * Math.sin(yaw);
+    const z1 = x * Math.sin(yaw) + z * Math.cos(yaw);
+    
+    // Rotate around X (pitch)
+    const y2 = y * Math.cos(pitch) - z1 * Math.sin(pitch);
+
+    return this.pc.toScreen(x1, y2);
+  }
+
+  private drawGenerator(): void {
+    const ctx = this.pc.ctx;
+    const isDark = this.pc.theme === 'dark';
+    
+    ctx.save();
+    
+    // 1. Draw Magnet Poles
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.roundRect(this.pc.toScreen(-5.5, 2).x, this.pc.toScreen(-5.5, 2).y, this.pc.toScreen(-3.5, -2).x - this.pc.toScreen(-5.5, 2).x, this.pc.toScreen(-3.5, -2).y - this.pc.toScreen(-5.5, 2).y, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px Outfit';
+    ctx.fillText('N', this.pc.toScreen(-4.5, 0).x, this.pc.toScreen(-4.5, 0).y);
+
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath();
+    ctx.roundRect(this.pc.toScreen(3.5, 2).x, this.pc.toScreen(3.5, 2).y, this.pc.toScreen(5.5, -2).x - this.pc.toScreen(3.5, 2).x, this.pc.toScreen(5.5, -2).y - this.pc.toScreen(3.5, 2).y, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('S', this.pc.toScreen(4.5, 0).x, this.pc.toScreen(4.5, 0).y);
+
+    // 2. Draw Shaft
+    ctx.strokeStyle = isDark ? '#6b7280' : '#9ca3af';
+    ctx.lineWidth = 6;
+    const shaftStart = this.project3D(0, 0, -4);
+    const shaftEnd = this.project3D(0, 0, 4);
+    ctx.beginPath();
+    ctx.moveTo(shaftStart.x, shaftStart.y);
+    ctx.lineTo(shaftEnd.x, shaftEnd.y);
+    ctx.stroke();
+
+    // 3. Draw Rectangular Loop (Helical wind representing turns)
+    const w = 2.0;
+    const h = 3.0;
+    const theta = this.x;
+    const { coilTurns } = this.config;
+    
+    // If turns are small (e.g. 5), draw exactly 5 turns so it matches the slider!
+    const numVisualTurns = coilTurns <= 8 ? coilTurns : Math.max(8, Math.min(18, Math.round(coilTurns / 5)));
+    const dz = h / numVisualTurns;
+    
+    ctx.strokeStyle = isDark ? '#f59e0b' : '#d97706';
+    ctx.lineWidth = Math.max(2, 5 - numVisualTurns / 2.5);
+    ctx.beginPath();
+    
+    const startPt = this.project3D(w * Math.cos(theta), w * Math.sin(theta), -h/2);
+    ctx.moveTo(startPt.x, startPt.y);
+    
+    for (let i = 0; i < numVisualTurns; i++) {
+      const zStart = -h/2 + i * dz;
+      // Go down the shaft side
+      const p1 = this.project3D(w * Math.cos(theta), w * Math.sin(theta), zStart + dz * 0.5);
+      ctx.lineTo(p1.x, p1.y);
+      // Go across the end
+      const p2 = this.project3D(-w * Math.cos(theta), -w * Math.sin(theta), zStart + dz * 0.5);
+      ctx.lineTo(p2.x, p2.y);
+      // Go back up the other side
+      const p3 = this.project3D(-w * Math.cos(theta), -w * Math.sin(theta), zStart + dz);
+      ctx.lineTo(p3.x, p3.y);
+      // Go across the front to close the turn
+      const p4 = this.project3D(w * Math.cos(theta), w * Math.sin(theta), zStart + dz);
+      ctx.lineTo(p4.x, p4.y);
+    }
+    ctx.stroke();
+    
+    // Slip Rings
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 5;
+    const ring1 = this.project3D(0, 0, 2.5);
+    const ring2 = this.project3D(0, 0, 3.2);
+    ctx.beginPath();
+    ctx.ellipse(ring1.x, ring1.y, 8, 20, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(ring2.x, ring2.y, 8, 20, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // Brushes
+    ctx.fillStyle = '#374151';
+    ctx.fillRect(ring1.x + 8, ring1.y - 10, 10, 20);
+    ctx.fillRect(ring2.x - 18, ring2.y - 10, 10, 20);
+
+    ctx.restore();
+  }
+
+  private drawTransformer(): void {
+    const ctx = this.pc.ctx;
+    const isDark = this.pc.theme === 'dark';
+    const { couplingEfficiency, primaryTurns, secondaryTurns } = this.config;
+    
+    ctx.save();
+    
+    // 1. Draw Iron Core Frame
+    ctx.strokeStyle = isDark ? '#4b5563' : '#9ca3af';
+    ctx.lineWidth = 40;
+    ctx.lineJoin = 'miter';
+    const coreRect = { x: -3.5, y: 2.5, w: 7, h: 5 };
+    const tl = this.pc.toScreen(coreRect.x, coreRect.y);
+    const br = this.pc.toScreen(coreRect.x + coreRect.w, coreRect.y - coreRect.h);
+    
+    ctx.beginPath();
+    ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+    
+    // 2. Primary Coils (Left Leg)
+    // Draw exactly primaryTurns if small, or scale down for large values to fit visual bounds
+    const numPrimaryVisual = primaryTurns <= 10 ? primaryTurns : Math.max(10, Math.min(24, Math.round(primaryTurns / 3.5)));
+    const dyPrimary = 3.0 / numPrimaryVisual;
+    ctx.strokeStyle = isDark ? '#b45309' : '#d97706';
+    ctx.lineWidth = Math.max(2, 6 - numPrimaryVisual / 5);
+    ctx.beginPath();
+    for (let i = 0; i < numPrimaryVisual; i++) {
+      const y = 1.5 - i * dyPrimary;
+      const p1 = this.pc.toScreen(-4.2, y);
+      const p2 = this.pc.toScreen(-2.8, y - dyPrimary / 2);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+    }
+    ctx.stroke();
+    
+    // 3. Secondary Coils (Right Leg)
+    // Draw exactly secondaryTurns if small, or scale down for large values to fit visual bounds
+    const numSecondaryVisual = secondaryTurns <= 10 ? secondaryTurns : Math.max(10, Math.min(24, Math.round(secondaryTurns / 6.0)));
+    const dySecondary = 3.0 / numSecondaryVisual;
+    ctx.strokeStyle = isDark ? '#10b981' : '#059669'; // Emerald/Green for secondary coil distinction
+    ctx.lineWidth = Math.max(2, 6 - numSecondaryVisual / 5);
+    ctx.beginPath();
+    for (let i = 0; i < numSecondaryVisual; i++) {
+      const y = 1.5 - i * dySecondary;
+      const p1 = this.pc.toScreen(2.8, y);
+      const p2 = this.pc.toScreen(4.2, y - dySecondary / 2);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+    }
+    ctx.stroke();
+
+    // 4. Glowing Flux Particles
+    const fluxDir = Math.cos(this.x);
+    const particleCount = 20;
+    ctx.fillStyle = '#60a5fa';
+    for (let i = 0; i < particleCount; i++) {
+      const speed = fluxDir * 5;
+      let s = (i * 24 / particleCount + this.electronPhase * speed) % 24;
+      if (s < 0) s += 24;
+      
+      let px, py;
+      if (s < 7) { px = -3.5 + s; py = 2.5; }
+      else if (s < 12) { px = 3.5; py = 2.5 - (s - 7); }
+      else if (s < 19) { px = 3.5 - (s - 12); py = -2.5; }
+      else { px = -3.5; py = -2.5 + (s - 19); }
+      
+      const pt = this.pc.toScreen(px, py);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
+    // 5. Leakage Flux Arcs
+    if (couplingEfficiency < 1.0) {
+      const leakFactor = 1.0 - couplingEfficiency;
+      ctx.strokeStyle = `rgba(239, 68, 68, ${leakFactor * 0.8})`;
+      ctx.lineWidth = 2;
+      const arcStart = this.pc.toScreen(-2.5, 0);
+      ctx.beginPath();
+      ctx.arc(arcStart.x, arcStart.y, 2.5 * this.pc.scale * leakFactor, -Math.PI/2, Math.PI/2);
+      ctx.stroke();
+    }
+    
     ctx.restore();
   }
 }
