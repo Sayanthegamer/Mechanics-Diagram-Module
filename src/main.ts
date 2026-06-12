@@ -552,10 +552,15 @@ const PRESETS: Record<string, PhysicsConfig> = {
     bFieldMode: 'symbols',
     gunX: -6.0,
     gunY: 0.0,
+    gunZ: 0.0,
     gunAngle: 0.0,
     gunSpeed: 15.0,
+    launchYaw: 0.0,
+    launchPitch: 0.0,
     particleCharge: 2.0,
-    particleMass: 1.0
+    particleMass: 1.0,
+    slicePlane: 'xy',
+    sliceOffset: 0.0
   },
   'em-dipole': {
     type: 'em',
@@ -567,10 +572,15 @@ const PRESETS: Record<string, PhysicsConfig> = {
     bFieldMode: 'symbols',
     gunX: -6.0,
     gunY: 0.0,
+    gunZ: 0.0,
     gunAngle: 0.0,
     gunSpeed: 15.0,
+    launchYaw: 0.0,
+    launchPitch: 0.0,
     particleCharge: 2.0,
-    particleMass: 1.0
+    particleMass: 1.0,
+    slicePlane: 'xy',
+    sliceOffset: 0.0
   },
   'em-quadrupole': {
     type: 'em',
@@ -584,10 +594,15 @@ const PRESETS: Record<string, PhysicsConfig> = {
     bFieldMode: 'symbols',
     gunX: -6.0,
     gunY: 0.0,
+    gunZ: 0.0,
     gunAngle: 0.0,
     gunSpeed: 15.0,
+    launchYaw: 0.0,
+    launchPitch: 0.0,
     particleCharge: 2.0,
-    particleMass: 1.0
+    particleMass: 1.0,
+    slicePlane: 'xy',
+    sliceOffset: 0.0
   },
   'circuit-rc': {
     type: 'circuit',
