@@ -700,21 +700,29 @@ export class EmDiagram {
     const B = this.config.bField;
     const mode = this.config.bFieldMode;
 
+    const absB = Math.abs(B);
+    const intensity = Math.max(0.1, Math.min(1.0, absB / 5.0)); // scale from 0.1 to 1.0 (range 0 to 5)
+
     if (mode === 'lines') {
-      const purpleColor = 'rgba(168, 85, 247, 0.4)';
+      const purpleColor = `rgba(168, 85, 247, ${0.15 + intensity * 0.45})`; // scale opacity [0.15, 0.6]
+      const lineWidth = 0.5 + intensity * 2.0; // scale line width [0.5, 2.5]
+      const headSize = 5 + intensity * 6; // scale head size [5, 11]
+
       // Grid points in XY plane for parallel lines
       for (let px = -6; px <= 6; px += 3.0) {
         for (let py = -4.5; py <= 4.5; py += 3.0) {
           const zStart = B > 0 ? -5 : 5;
           const zEnd = B > 0 ? 5 : -5;
           this.drawArrow3D(px, py, zStart, px, py, zEnd, purpleColor, {
-            lineWidth: 1.5,
-            headSize: 8
+            lineWidth: lineWidth,
+            headSize: headSize
           });
         }
       }
     } else if (mode === 'symbols') {
-      const bColor = isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.15)';
+      const bColor = isDark 
+        ? `rgba(255, 255, 255, ${0.05 + intensity * 0.25})` // scale white opacity [0.05, 0.3]
+        : `rgba(0, 0, 0, ${0.05 + intensity * 0.25})`; // scale black opacity [0.05, 0.3]
       const gridPoints: { x: number; y: number }[] = [];
       for (let px = -6; px <= 6; px += 2.0) {
         for (let py = -4.5; py <= 4.5; py += 2.0) {
@@ -727,7 +735,7 @@ export class EmDiagram {
       for (const fz of facesZ) {
         for (const pt of gridPoints) {
           const proj = this.project(pt.x, pt.y, fz);
-          const r = 5 * proj.scale3d;
+          const r = (3.0 + intensity * 3.0) * proj.scale3d; // scale radius [3.0, 6.0]
           if (r < 1.0) continue;
 
           const isExit = (fz === 5 && B > 0) || (fz === -5 && B < 0);
@@ -735,7 +743,7 @@ export class EmDiagram {
           ctx.save();
           ctx.strokeStyle = bColor;
           ctx.fillStyle = bColor;
-          ctx.lineWidth = 1.0 * proj.scale3d;
+          ctx.lineWidth = (0.5 + intensity * 1.0) * proj.scale3d; // scale line width [0.5, 1.5]
 
           ctx.beginPath();
           ctx.arc(proj.x, proj.y, r, 0, 2 * Math.PI);
@@ -744,7 +752,7 @@ export class EmDiagram {
           if (isExit) {
             // Out of page: dot
             ctx.beginPath();
-            ctx.arc(proj.x, proj.y, 1.5 * proj.scale3d, 0, 2 * Math.PI);
+            ctx.arc(proj.x, proj.y, (0.8 + intensity * 1.2) * proj.scale3d, 0, 2 * Math.PI);
             ctx.fill();
           } else {
             // Into page: cross
