@@ -4,7 +4,7 @@ import type { FluidsState } from './FluidsDiagram';
 import type { ThermoDiagram } from './ThermoDiagram';
 import type { EmiState } from './EmiDiagram';
 
-export type GraphMode = 'kinematics' | 'energy' | 'phase-space' | 'pv-diagram' | 'ts-diagram' | 'oscilloscope-yt' | 'oscilloscope-xy';
+export type GraphMode = 'kinematics' | 'energy' | 'phase-space' | 'pv-diagram' | 'ts-diagram' | 'oscilloscope-yt' | 'oscilloscope-xy' | 'diode-iv';
 
 export interface EnergyStatePoint {
   t: number;
@@ -2138,4 +2138,267 @@ export class GraphModule {
 
     this.ctx.restore();
   }
+
+  private calculateDiodeCurrentForPlot(v: number): number {
+    const Is = 0.8; // mA
+    const V_breakdown = -12.0; // Volts
+    if (v < V_breakdown) {
+      return -Is - 4.0 * Math.pow(Math.abs(v - V_breakdown), 1.8);
+    }
+    if (v > 0) {
+      return Is * (Math.exp(v / 0.13) - 1);
+    }
+    return -Is * (1 - Math.exp(v / 2.0));
+  }
+
+  public drawSemi(
+    history: { t: number; vIn: number; vOut: number }[],
+    mode: 'diode' | 'half-wave' | 'full-wave',
+    currentBiasVoltage: number
+  ): void {
+    if (mode === 'diode') {
+      this.drawDiodeIV(currentBiasVoltage);
+    } else {
+      this.drawSemiOscilloscope(history, mode);
+    }
+  }
+
+  private drawDiodeIV(biasVoltage: number): void {
+    this.clear();
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+
+    const axisColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.25)';
+    const gridColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const textColor = this.theme === 'dark' ? '#9ca3af' : '#4b5563';
+
+    const padding = { top: 30, right: 25, bottom: 30, left: 50 };
+    const graphWidth = width - padding.left - padding.right;
+    const graphHeight = height - padding.top - padding.bottom;
+
+    const vMin = -15.0;
+    const vMax = 3.0;
+    const iMin = -100.0;
+    const iMax = 150.0;
+
+    const getXScreen = (v: number) => padding.left + ((v - vMin) / (vMax - vMin)) * graphWidth;
+    const getYScreen = (i: number) => padding.top + (1.0 - (i - iMin) / (iMax - iMin)) * graphHeight;
+
+    this.ctx.save();
+
+    // 1. Draw Grid Lines
+    this.ctx.strokeStyle = gridColor;
+    this.ctx.lineWidth = 1;
+
+    for (let v = -15; v <= 3; v += 3) {
+      const sx = getXScreen(v);
+      this.ctx.beginPath();
+      this.ctx.moveTo(sx, padding.top);
+      this.ctx.lineTo(sx, height - padding.bottom);
+      this.ctx.stroke();
+
+      this.ctx.fillStyle = textColor;
+      this.ctx.font = '9px Outfit, sans-serif';
+      this.ctx.textAlign = 'center';
+      this.ctx.textBaseline = 'top';
+      this.ctx.fillText(`${v}V`, sx, height - padding.bottom + 6);
+    }
+
+    for (let i = -100; i <= 150; i += 50) {
+      const sy = getYScreen(i);
+      this.ctx.beginPath();
+      this.ctx.moveTo(padding.left, sy);
+      this.ctx.lineTo(width - padding.right, sy);
+      this.ctx.stroke();
+
+      this.ctx.fillStyle = textColor;
+      this.ctx.font = '9px Outfit, sans-serif';
+      this.ctx.textAlign = 'right';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText(`${i}mA`, padding.left - 8, sy);
+    }
+
+    // 2. Draw axes
+    this.ctx.strokeStyle = axisColor;
+    this.ctx.lineWidth = 1.5;
+    
+    const xZero = getXScreen(0);
+    this.ctx.beginPath();
+    this.ctx.moveTo(xZero, padding.top);
+    this.ctx.lineTo(xZero, height - padding.bottom);
+    this.ctx.stroke();
+
+    const yZero = getYScreen(0);
+    this.ctx.beginPath();
+    this.ctx.moveTo(padding.left, yZero);
+    this.ctx.lineTo(width - padding.right, yZero);
+    this.ctx.stroke();
+
+    // Axis Labels
+    this.ctx.fillStyle = this.theme === 'dark' ? '#fff' : '#000';
+    this.ctx.font = 'bold 10px Outfit, sans-serif';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText('Current I (mA)', xZero + 8, padding.top - 10);
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText('Voltage V (V)', width - padding.right, yZero - 8);
+
+    // 3. Draw theoretical I-V Curve
+    this.ctx.strokeStyle = '#6366f1';
+    this.ctx.lineWidth = 2.5;
+    this.ctx.beginPath();
+
+    const steps = 180;
+    for (let step = 0; step <= steps; step++) {
+      const v = vMin + (step / steps) * (vMax - vMin);
+      const i = this.calculateDiodeCurrentForPlot(v);
+      const sx = getXScreen(v);
+      const sy = getYScreen(i);
+      if (step === 0) this.ctx.moveTo(sx, sy);
+      else this.ctx.lineTo(sx, sy);
+    }
+    this.ctx.stroke();
+
+    // 4. Draw Live Sweeping Indicator Dot
+    const liveI = this.calculateDiodeCurrentForPlot(biasVoltage);
+    const liveX = getXScreen(biasVoltage);
+    const liveY = getYScreen(liveI);
+
+    const pulseRadius = 6 + Math.abs(Math.sin(performance.now() * 0.006)) * 4;
+    this.ctx.fillStyle = 'rgba(239, 68, 68, 0.3)';
+    this.ctx.beginPath();
+    this.ctx.arc(liveX, liveY, pulseRadius, 0, Math.PI * 2);
+    this.ctx.fill();
+
+    this.ctx.fillStyle = '#ef4444';
+    this.ctx.beginPath();
+    this.ctx.arc(liveX, liveY, 4.5, 0, Math.PI * 2);
+    this.ctx.fill();
+
+    // Text info overlay
+    this.ctx.fillStyle = this.theme === 'dark' ? '#eee' : '#111';
+    this.ctx.font = 'bold 11px JetBrains Mono, monospace';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText(
+      `Bias Voltage: ${biasVoltage.toFixed(2)} V  |  Current: ${liveI.toFixed(2)} mA`,
+      padding.left + 10,
+      padding.top + 10
+    );
+
+    this.ctx.restore();
+  }
+
+  private drawSemiOscilloscope(
+    history: { t: number; vIn: number; vOut: number }[],
+    _mode: 'half-wave' | 'full-wave'
+  ): void {
+    this.clear();
+    if (history.length < 2) return;
+
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+
+    const axisColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)';
+    const gridColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const textColor = this.theme === 'dark' ? '#888' : '#666';
+
+    const padding = { top: 30, right: 20, bottom: 25, left: 45 };
+    const graphWidth = width - padding.left - padding.right;
+    const graphHeight = height - padding.top - padding.bottom;
+
+    const yMin = -15.0;
+    const yMax = 15.0;
+    const yRange = yMax - yMin;
+
+    const xMin = history[0].t;
+    const xMax = history[history.length - 1].t;
+    const xRange = xMax - xMin;
+
+    const getXScreen = (t: number) => padding.left + ((t - xMin) / (xRange || 1)) * graphWidth;
+    const getYScreen = (val: number) => padding.top + (1.0 - (val - yMin) / yRange) * graphHeight;
+
+    this.ctx.save();
+
+    // 1. Draw Grid
+    this.ctx.strokeStyle = gridColor;
+    this.ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const val = yMin + (i / 4) * yRange;
+      const sy = getYScreen(val);
+      this.ctx.beginPath();
+      this.ctx.moveTo(padding.left, sy);
+      this.ctx.lineTo(width - padding.right, sy);
+      this.ctx.stroke();
+
+      this.ctx.fillStyle = textColor;
+      this.ctx.font = '9px Outfit, sans-serif';
+      this.ctx.textAlign = 'right';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText(`${val.toFixed(0)} V`, padding.left - 8, sy);
+    }
+
+    // 2. Draw Axes
+    this.ctx.strokeStyle = axisColor;
+    this.ctx.lineWidth = 1.5;
+    this.ctx.beginPath();
+    this.ctx.moveTo(padding.left, padding.top);
+    this.ctx.lineTo(padding.left, height - padding.bottom);
+    this.ctx.lineTo(width - padding.right, height - padding.bottom);
+    this.ctx.stroke();
+
+    const zeroY = getYScreen(0);
+    this.ctx.strokeStyle = this.theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
+    this.ctx.beginPath();
+    this.ctx.moveTo(padding.left, zeroY);
+    this.ctx.lineTo(width - padding.right, zeroY);
+    this.ctx.stroke();
+
+    // 3. Plot Channel A: Vin(t)
+    this.ctx.strokeStyle = '#06b6d4';
+    this.ctx.lineWidth = 2;
+    this.ctx.beginPath();
+    history.forEach((d, idx) => {
+      const sx = getXScreen(d.t);
+      const sy = getYScreen(d.vIn);
+      if (idx === 0) this.ctx.moveTo(sx, sy);
+      else this.ctx.lineTo(sx, sy);
+    });
+    this.ctx.stroke();
+
+    // 4. Plot Channel B: Vout(t)
+    this.ctx.strokeStyle = '#10b981';
+    this.ctx.lineWidth = 2.5;
+    this.ctx.beginPath();
+    history.forEach((d, idx) => {
+      const sx = getXScreen(d.t);
+      const sy = getYScreen(d.vOut);
+      if (idx === 0) this.ctx.moveTo(sx, sy);
+      else this.ctx.lineTo(sx, sy);
+    });
+    this.ctx.stroke();
+
+    // 5. Draw Legend
+    const legendY = padding.top - 12;
+    
+    this.ctx.fillStyle = '#06b6d4';
+    this.ctx.beginPath();
+    this.ctx.arc(padding.left + 10, legendY, 4, 0, 2 * Math.PI);
+    this.ctx.fill();
+
+    this.ctx.fillStyle = this.theme === 'dark' ? '#eee' : '#333';
+    this.ctx.font = 'bold 10px Outfit, sans-serif';
+    this.ctx.textAlign = 'left';
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillText('Input voltage Vin(t)', padding.left + 18, legendY);
+
+    this.ctx.fillStyle = '#10b981';
+    this.ctx.beginPath();
+    this.ctx.arc(padding.left + 150, legendY, 4, 0, 2 * Math.PI);
+    this.ctx.fill();
+
+    this.ctx.fillStyle = this.theme === 'dark' ? '#eee' : '#333';
+    this.ctx.fillText('Output voltage Vout(t)', padding.left + 158, legendY);
+
+    this.ctx.restore();
+  }
 }
+
