@@ -218,11 +218,13 @@ export interface EmParticle {
   id: string;
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
+  vz: number;
   q: number;
   m: number;
-  trail: { x: number; y: number }[];
+  trail: { x: number; y: number; z: number }[];
 }
 
 export interface EmConfig extends BaseConfig {
@@ -232,10 +234,15 @@ export interface EmConfig extends BaseConfig {
   bFieldMode: 'symbols' | 'lines';
   gunX: number;
   gunY: number;
+  gunZ: number;
   gunAngle: number;
   gunSpeed: number;
+  launchYaw: number;
+  launchPitch: number;
   particleCharge: number;
   particleMass: number;
+  slicePlane: 'xy' | 'yz' | 'xz';
+  sliceOffset: number;
 }
 
 // ------------------ CIRCUITS (CIRCUIT) ------------------

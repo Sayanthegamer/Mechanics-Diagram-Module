@@ -116,19 +116,22 @@ export class EmDiagram {
     this.t = 0;
   }
 
-  private getDerivatives(
+  private getDerivatives3D(
     x: number,
     y: number,
+    z: number,
     vx: number,
     vy: number,
+    vz: number,
     q: number,
     m: number
-  ): [number, number, number, number] {
-    const E = this.getFieldAt(x, y);
+  ): [number, number, number, number, number, number] {
+    const E = this.getFieldAt3D(x, y, z);
     const B = this.config ? this.config.bField : 0;
     const ax = (q / m) * (E.ex + vy * B);
     const ay = (q / m) * (E.ey - vx * B);
-    return [vx, vy, ax, ay];
+    const az = (q / m) * E.ez;
+    return [vx, vy, vz, ax, ay, az];
   }
 
   public step(dt: number): void {
@@ -137,34 +140,42 @@ export class EmDiagram {
     const remainingParticles: EmParticle[] = [];
 
     for (const p of this.particles) {
-      // Runge-Kutta 4th Order (RK4) integration step
-      const [dx1, dy1, dvx1, dvy1] = this.getDerivatives(p.x, p.y, p.vx, p.vy, p.q, p.m);
+      // Runge-Kutta 4th Order (RK4) integration step in 3D
+      const [dx1, dy1, dz1, dvx1, dvy1, dvz1] = this.getDerivatives3D(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.q, p.m);
 
       const x2 = p.x + (dx1 * dt) / 2;
       const y2 = p.y + (dy1 * dt) / 2;
+      const z2 = p.z + (dz1 * dt) / 2;
       const vx2 = p.vx + (dvx1 * dt) / 2;
       const vy2 = p.vy + (dvy1 * dt) / 2;
-      const [dx2, dy2, dvx2, dvy2] = this.getDerivatives(x2, y2, vx2, vy2, p.q, p.m);
+      const vz2 = p.vz + (dvz1 * dt) / 2;
+      const [dx2, dy2, dz2, dvx2, dvy2, dvz2] = this.getDerivatives3D(x2, y2, z2, vx2, vy2, vz2, p.q, p.m);
 
       const x3 = p.x + (dx2 * dt) / 2;
       const y3 = p.y + (dy2 * dt) / 2;
+      const z3 = p.z + (dz2 * dt) / 2;
       const vx3 = p.vx + (dvx2 * dt) / 2;
       const vy3 = p.vy + (dvy2 * dt) / 2;
-      const [dx3, dy3, dvx3, dvy3] = this.getDerivatives(x3, y3, vx3, vy3, p.q, p.m);
+      const vz3 = p.vz + (dvz2 * dt) / 2;
+      const [dx3, dy3, dz3, dvx3, dvy3, dvz3] = this.getDerivatives3D(x3, y3, z3, vx3, vy3, vz3, p.q, p.m);
 
       const x4 = p.x + dx3 * dt;
       const y4 = p.y + dy3 * dt;
+      const z4 = p.z + dz3 * dt;
       const vx4 = p.vx + dvx3 * dt;
       const vy4 = p.vy + dvy3 * dt;
-      const [dx4, dy4, dvx4, dvy4] = this.getDerivatives(x4, y4, vx4, vy4, p.q, p.m);
+      const vz4 = p.vz + dvz3 * dt;
+      const [dx4, dy4, dz4, dvx4, dvy4, dvz4] = this.getDerivatives3D(x4, y4, z4, vx4, vy4, vz4, p.q, p.m);
 
       p.x += (dt / 6) * (dx1 + 2 * dx2 + 2 * dx3 + dx4);
       p.y += (dt / 6) * (dy1 + 2 * dy2 + 2 * dy3 + dy4);
+      p.z += (dt / 6) * (dz1 + 2 * dz2 + 2 * dz3 + dz4);
       p.vx += (dt / 6) * (dvx1 + 2 * dvx2 + 2 * dvx3 + dvx4);
       p.vy += (dt / 6) * (dvy1 + 2 * dvy2 + 2 * dvy3 + dvy4);
+      p.vz += (dt / 6) * (dvz1 + 2 * dvz2 + 2 * dvz3 + dvz4);
 
       // Append new position to trail and limit history size
-      p.trail.push({ x: p.x, y: p.y });
+      p.trail.push({ x: p.x, y: p.y, z: p.z });
       if (p.trail.length > 500) {
         p.trail.shift();
       }
@@ -175,15 +186,15 @@ export class EmDiagram {
       for (const c of this.charges) {
         const dx = p.x - c.x;
         const dy = p.y - c.y;
-        if (dx * dx + dy * dy < collisionRadius * collisionRadius) {
+        const dz = p.z - (c.z || 0);
+        if (dx * dx + dy * dy + dz * dz < collisionRadius * collisionRadius) {
           absorbed = true;
           break;
         }
       }
 
-      // Threat mitigation: automatic annihilation if particle travels too far off-screen
-      const distSq = p.x * p.x + p.y * p.y;
-      if (distSq > 900) { // distance from origin > 30 => r^2 > 900
+      // Threat mitigation: automatic annihilation if particle leaves boundaries
+      if (p.x < -8 || p.x > 8 || p.y < -6 || p.y > 6 || p.z < -5 || p.z > 5) {
         absorbed = true;
       }
 
@@ -198,9 +209,9 @@ export class EmDiagram {
     this.t += dt;
     if (this.particles.length > 0) {
       const p = this.particles[0];
-      const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+      const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz);
       const ke = 0.5 * p.m * speed * speed;
-      const pe = p.q * this.getPotentialAt(p.x, p.y);
+      const pe = p.q * this.getPotentialAt3D(p.x, p.y, p.z);
       this.history.push({
         t: this.t,
         kineticEnergy: ke,
@@ -571,19 +582,28 @@ export class EmDiagram {
 
   public fireParticle(): void {
     if (!this.config) return;
-    const angleRad = this.config.gunAngle * Math.PI / 180;
-    const vx = this.config.gunSpeed * Math.cos(angleRad);
-    const vy = this.config.gunSpeed * Math.sin(angleRad);
+    const yaw = this.config.launchYaw !== undefined ? this.config.launchYaw : this.config.gunAngle;
+    const pitch = this.config.launchPitch !== undefined ? this.config.launchPitch : 0;
+    const yawRad = yaw * Math.PI / 180;
+    const pitchRad = pitch * Math.PI / 180;
+
+    const vx = this.config.gunSpeed * Math.cos(pitchRad) * Math.cos(yawRad);
+    const vy = this.config.gunSpeed * Math.cos(pitchRad) * Math.sin(yawRad);
+    const vz = this.config.gunSpeed * Math.sin(pitchRad);
+
+    const gunZVal = this.config.gunZ !== undefined ? this.config.gunZ : 0;
 
     const newParticle: EmParticle = {
       id: 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
       x: this.config.gunX,
       y: this.config.gunY,
+      z: gunZVal,
       vx: vx,
       vy: vy,
+      vz: vz,
       q: this.config.particleCharge,
       m: this.config.particleMass,
-      trail: [{ x: this.config.gunX, y: this.config.gunY }]
+      trail: [{ x: this.config.gunX, y: this.config.gunY, z: gunZVal }]
     };
 
     if (this.particles.length >= 20) {
@@ -879,20 +899,31 @@ export class EmDiagram {
     this.drawFieldLines(canvas);
     this.drawBField(canvas);
 
-    // Draw particle trails
+    // Draw particle trails with depth-faded stroke widths and opacities
     ctx.save();
-    ctx.strokeStyle = '#eab308'; // Glowing yellow trail
-    ctx.lineWidth = 2.0;
     for (const p of this.particles) {
       if (p.trail.length < 2) continue;
-      ctx.beginPath();
-      const startPos = this.project(p.trail[0].x, p.trail[0].y, 0);
-      ctx.moveTo(startPos.x, startPos.y);
+      
+      let lastProj = this.project(p.trail[0].x, p.trail[0].y, p.trail[0].z);
+      
       for (let i = 1; i < p.trail.length; i++) {
-        const pt = this.project(p.trail[i].x, p.trail[i].y, 0);
-        ctx.lineTo(pt.x, pt.y);
+        const pt = p.trail[i];
+        const proj = this.project(pt.x, pt.y, pt.z);
+        
+        // Depth scale based on perspective projection
+        const scale = Math.max(0.2, Math.min(2.0, proj.scale3d));
+        const lineWidth = 1.0 + (scale - 0.2) * 1.11; // maps [0.2, 2.0] to [1.0, 3.0]
+        const opacity = 0.2 + (scale - 0.2) * 0.44; // maps [0.2, 2.0] to [0.2, 1.0]
+        
+        ctx.beginPath();
+        ctx.moveTo(lastProj.x, lastProj.y);
+        ctx.lineTo(proj.x, proj.y);
+        ctx.strokeStyle = `rgba(234, 179, 8, ${opacity})`; // Glowing yellow trail
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+        
+        lastProj = proj;
       }
-      ctx.stroke();
     }
     ctx.restore();
 
@@ -970,10 +1001,10 @@ export class EmDiagram {
     }
     ctx.restore();
 
-    // Draw active particles
+    // Draw active particles using their actual 3D coordinates
     ctx.save();
     for (const p of this.particles) {
-      const screenPos = this.project(p.x, p.y, 0);
+      const screenPos = this.project(p.x, p.y, p.z);
       ctx.beginPath();
       ctx.arc(screenPos.x, screenPos.y, 6 * screenPos.scale3d, 0, 2 * Math.PI);
       ctx.fillStyle = p.q >= 0 ? '#ef4444' : '#3b82f6';
