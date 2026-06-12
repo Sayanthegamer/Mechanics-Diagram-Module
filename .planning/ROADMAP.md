@@ -85,7 +85,7 @@ See [Milestone v5.0 Roadmap Archive](file:///c:/Users/Anon/Desktop/Physics-Diagr
 | 9. Schematic UI | v5.0 | 2/2 | Complete | 2026-06-11 |
 | 10. Oscilloscope | v5.0 | 2/2 | Complete | 2026-06-11 |
 | 11. 3D Viewport & Charges | v6.0 | 2/2 | Complete | 2026-06-12 |
-| 12. 3D Lorentz & Potentials | v6.0 | 0/0 | Not started | - |
+| 12. 3D Lorentz & Potentials | v6.0 | 0/2 | Planned | - |
 
 ---
 *Roadmap defined: 2026-06-10*
