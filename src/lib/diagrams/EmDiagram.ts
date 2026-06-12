@@ -325,7 +325,7 @@ export class EmDiagram {
     ];
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(20, 184, 166, 0.4)'; // Teal/green semi-transparent contours
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)'; // Amber semi-transparent contours
     ctx.lineWidth = 1.0;
 
     const lerp = (xa: number, ya: number, xb: number, yb: number, va: number, vb: number, target: number) => {
@@ -412,17 +412,44 @@ export class EmDiagram {
     const isDark = canvas.theme === 'dark';
     const baseColorPrefix = isDark ? 'rgba(255, 255, 255,' : 'rgba(0, 0, 0,';
 
+    const slicePlaneVal = this.config ? (this.config.slicePlane || 'xy') : 'xy';
+    const offset = this.config ? (this.config.sliceOffset || 0) : 0;
+
     // Min distance from charge to avoid arrow overlap
     const minDistanceSq = 0.5 * 0.5; // 0.5 physics units
 
-    for (let px = -8; px <= 8; px += 1.0) {
-      for (let py = -6; py <= 6; py += 1.0) {
+    // Define grid ranges based on the active slice plane
+    let uMin = -8, uMax = 8, uStep = 1.0;
+    let vMin = -6, vMax = 6, vStep = 1.0;
+
+    if (slicePlaneVal === 'yz') {
+      uMin = -6; uMax = 6; uStep = 1.0; // Y axis
+      vMin = -5; vMax = 5; vStep = 1.0; // Z axis
+    } else if (slicePlaneVal === 'xz') {
+      uMin = -8; uMax = 8; uStep = 1.0; // X axis
+      vMin = -5; vMax = 5; vStep = 1.0; // Z axis
+    }
+
+    const get3DCoords = (u: number, v: number): { x: number; y: number; z: number } => {
+      if (slicePlaneVal === 'yz') {
+        return { x: offset, y: u, z: v };
+      } else if (slicePlaneVal === 'xz') {
+        return { x: u, y: offset, z: v };
+      } else {
+        return { x: u, y: v, z: offset };
+      }
+    };
+
+    for (let u = uMin; u <= uMax; u += uStep) {
+      for (let v = vMin; v <= vMax; v += vStep) {
+        const pt = get3DCoords(u, v);
+
         // Singularity/overlap check: do not draw arrow if inside or too close to any charge center
         let tooClose = false;
         for (const c of this.charges) {
-          const dx = px - c.x;
-          const dy = py - c.y;
-          const dz = 0 - (c.z || 0);
+          const dx = pt.x - c.x;
+          const dy = pt.y - c.y;
+          const dz = pt.z - (c.z || 0);
           if (dx * dx + dy * dy + dz * dz < minDistanceSq) {
             tooClose = true;
             break;
@@ -430,7 +457,7 @@ export class EmDiagram {
         }
         if (tooClose) continue;
 
-        const E = this.getFieldAt3D(px, py, 0);
+        const E = this.getFieldAt3D(pt.x, pt.y, pt.z);
         const mag = Math.sqrt(E.ex * E.ex + E.ey * E.ey + E.ez * E.ez);
         if (mag < 1e-4) continue;
 
@@ -447,12 +474,12 @@ export class EmDiagram {
         const uy = E.ey / mag;
         const uz = E.ez / mag;
 
-        const fx = px - ux * (scaledLength / 2);
-        const fy = py - uy * (scaledLength / 2);
-        const fz = 0 - uz * (scaledLength / 2);
-        const tx = px + ux * (scaledLength / 2);
-        const ty = py + uy * (scaledLength / 2);
-        const tz = 0 + uz * (scaledLength / 2);
+        const fx = pt.x - ux * (scaledLength / 2);
+        const fy = pt.y - uy * (scaledLength / 2);
+        const fz = pt.z - uz * (scaledLength / 2);
+        const tx = pt.x + ux * (scaledLength / 2);
+        const ty = pt.y + uy * (scaledLength / 2);
+        const tz = pt.z + uz * (scaledLength / 2);
 
         const color = `${baseColorPrefix} ${opacity})`;
         const headSize = Math.max(3, scaledLength * canvas.scale * 0.35);
@@ -829,6 +856,52 @@ export class EmDiagram {
     ctx.restore();
   }
 
+  private drawSlicePlaneBoundary(canvas: PhysicsCanvas): void {
+    if (!this.config) return;
+    const ctx = canvas.ctx;
+    const slicePlaneVal = this.config.slicePlane || 'xy';
+    const offset = this.config.sliceOffset || 0;
+
+    let corners: [number, number, number][] = [];
+
+    if (slicePlaneVal === 'yz') {
+      corners = [
+        [offset, -6, -5],
+        [offset, 6, -5],
+        [offset, 6, 5],
+        [offset, -6, 5]
+      ];
+    } else if (slicePlaneVal === 'xz') {
+      corners = [
+        [-8, offset, -5],
+        [8, offset, -5],
+        [8, offset, 5],
+        [-8, offset, 5]
+      ];
+    } else {
+      corners = [
+        [-8, -6, offset],
+        [8, -6, offset],
+        [8, 6, offset],
+        [-8, 6, offset]
+      ];
+    }
+
+    const projected = corners.map(c => this.project(c[0], c[1], c[2]));
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)'; // Amber outline
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(projected[0].x, projected[0].y);
+    for (let i = 1; i < projected.length; i++) {
+      ctx.lineTo(projected[i].x, projected[i].y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   private drawArrow3D(
     fx: number, fy: number, fz: number,
     tx: number, ty: number, tz: number,
@@ -919,6 +992,7 @@ export class EmDiagram {
 
     // Pass 3: Render equipotentials, field grid, field lines, B-field, and particles projected at Z=0
     this.drawEquipotentials(canvas);
+    this.drawSlicePlaneBoundary(canvas);
     this.drawFieldGrid(canvas);
     this.drawFieldLines(canvas);
     this.drawBField(canvas);
@@ -942,7 +1016,7 @@ export class EmDiagram {
         ctx.beginPath();
         ctx.moveTo(lastProj.x, lastProj.y);
         ctx.lineTo(proj.x, proj.y);
-        ctx.strokeStyle = `rgba(234, 179, 8, ${opacity})`; // Glowing yellow trail
+        ctx.strokeStyle = `rgba(16, 185, 129, ${opacity})`; // Glowing green trail
         ctx.lineWidth = lineWidth;
         ctx.stroke();
         
