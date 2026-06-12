@@ -151,20 +151,23 @@ export class WaveDiagram {
     const numLines = 65; // Density of particle vertical lines
     const step = (xMax - xMin) / numLines;
 
-    this.pc.ctx.save();
+    const pc = this.pc;
+    const ctx = pc.ctx;
+
+    ctx.save();
 
     // Draw boundary borders
-    const sTopLeft = this.pc.toScreen(xMin, 1.2);
-    const sTopRight = this.pc.toScreen(xMax, 1.2);
-    const sBottomLeft = this.pc.toScreen(xMin, -1.2);
-    const sBottomRight = this.pc.toScreen(xMax, -1.2);
+    const sTopLeft = pc.toScreen(xMin, 1.2);
+    const sTopRight = pc.toScreen(xMax, 1.2);
+    const sBottomLeft = pc.toScreen(xMin, -1.2);
+    const sBottomRight = pc.toScreen(xMax, -1.2);
 
-    this.pc.ctx.strokeStyle = this.pc.theme === 'dark' ? '#555' : '#ccc';
-    this.pc.ctx.lineWidth = 2;
-    this.pc.ctx.beginPath();
-    this.pc.ctx.moveTo(sTopLeft.x, sTopLeft.y); this.pc.ctx.lineTo(sTopRight.x, sTopRight.y);
-    this.pc.ctx.moveTo(sBottomLeft.x, sBottomLeft.y); this.pc.ctx.lineTo(sBottomRight.x, sBottomRight.y);
-    this.pc.ctx.stroke();
+    ctx.strokeStyle = pc.theme === 'dark' ? '#555' : '#ccc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sTopLeft.x, sTopLeft.y); ctx.lineTo(sTopRight.x, sTopRight.y);
+    ctx.moveTo(sBottomLeft.x, sBottomLeft.y); ctx.lineTo(sBottomRight.x, sBottomRight.y);
+    ctx.stroke();
 
     // Render longitudinal layers
     for (let i = 0; i <= numLines; i++) {
@@ -178,57 +181,55 @@ export class WaveDiagram {
       const xActual = xEq + s;
 
       // Draw vertical line layer of particles
-      const sTop = this.pc.toScreen(xActual, 1.1);
-      const sBottom = this.pc.toScreen(xActual, -1.1);
+      const sTop = pc.toScreen(xActual, 1.1);
+      const sBottom = pc.toScreen(xActual, -1.1);
 
-      this.pc.ctx.strokeStyle = '#10b981';
-      this.pc.ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 1.8;
 
       // Highlight a single slice in red to show its horizontal oscillation
       if (i === 32) {
-        this.pc.ctx.strokeStyle = '#ef4444';
-        this.pc.ctx.lineWidth = 3.0;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3.0;
 
         // Draw equilibrium reference line for this slice
-        const sRefTop = this.pc.toScreen(xEq, 1.4);
-        const sRefBot = this.pc.toScreen(xEq, -1.4);
-        this.pc.ctx.save();
-        this.pc.ctx.strokeStyle = '#f59e0b';
-        this.pc.ctx.setLineDash([2, 3]);
-        this.pc.ctx.lineWidth = 1.0;
-        this.pc.ctx.beginPath();
-        this.pc.ctx.moveTo(sRefTop.x, sRefTop.y);
-        this.pc.ctx.lineTo(sRefBot.x, sRefBot.y);
-        this.pc.ctx.stroke();
-        this.pc.ctx.restore();
+        const sRefTop = pc.toScreen(xEq, 1.4);
+        const sRefBot = pc.toScreen(xEq, -1.4);
+        ctx.save();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.setLineDash([2, 3]);
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(sRefTop.x, sRefTop.y);
+        ctx.lineTo(sRefBot.x, sRefBot.y);
+        ctx.stroke();
+        ctx.restore();
       }
 
-      this.pc.ctx.beginPath();
-      this.pc.ctx.moveTo(sTop.x, sTop.y);
-      this.pc.ctx.lineTo(sBottom.x, sBottom.y);
-      this.pc.ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sTop.x, sTop.y);
+      ctx.lineTo(sBottom.x, sBottom.y);
+      ctx.stroke();
 
       // Render dots along the vertical slice to look like particles
-      this.pc.ctx.fillStyle = this.pc.ctx.strokeStyle;
+      ctx.fillStyle = ctx.strokeStyle;
       const numDots = 8;
       const dotStep = 2.2 / numDots;
       for (let d = 0; d <= numDots; d++) {
         const dy = -1.1 + d * dotStep;
-        const sDot = this.pc.toScreen(xActual, dy);
-        this.pc.ctx.beginPath();
-        this.pc.ctx.arc(sDot.x, sDot.y, i === 32 ? 4.5 : 2.5, 0, 2 * Math.PI);
-        this.pc.ctx.fill();
+        const sDot = pc.toScreen(xActual, dy);
+        ctx.beginPath();
+        ctx.arc(sDot.x, sDot.y, i === 32 ? 4.5 : 2.5, 0, 2 * Math.PI);
+        ctx.fill();
       }
     }
 
     // Overlay labels indicating compression & rarefaction
-    this.pc.ctx.fillStyle = this.pc.theme === 'dark' ? '#aaa' : '#666';
-    this.pc.ctx.font = 'bold 10px Outfit, sans-serif';
-    this.pc.ctx.textAlign = 'center';
+    ctx.fillStyle = pc.theme === 'dark' ? '#aaa' : '#666';
+    ctx.font = 'bold 10px Outfit, sans-serif';
+    ctx.textAlign = 'center';
 
-
-
-    this.pc.ctx.restore();
+    ctx.restore();
   }
 
   private drawSuperposition(): void {

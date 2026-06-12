@@ -72,6 +72,8 @@ function isFiniteNumber(val: any): val is number {
   return typeof val === 'number' && Number.isFinite(val);
 }
 
+const VALID_WAVEFORMS = new Set<string>(['DC', 'AC', 'SQUARE', 'TRIANGLE', 'PULSE', 'PWL']);
+
 export function deserializeCircuit(circuit: ICircuit, jsonStr: string): void {
   let data: any;
   try {
@@ -144,7 +146,7 @@ export function deserializeCircuit(circuit: ICircuit, jsonStr: string): void {
           voltage = elm.maxVoltage;
         }
         const vsrc = new VoltageSourceElement(x, y, x2, y2, voltage);
-        if (typeof elm.waveform === 'string' && ['DC', 'AC', 'SQUARE', 'TRIANGLE', 'PULSE', 'PWL'].includes(elm.waveform)) {
+        if (typeof elm.waveform === 'string' && VALID_WAVEFORMS.has(elm.waveform)) {
           vsrc.waveform = elm.waveform as any;
         }
         if (isFiniteNumber(elm.frequency) && elm.frequency > 0) {

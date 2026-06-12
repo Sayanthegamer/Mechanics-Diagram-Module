@@ -436,11 +436,12 @@ export class Circuit implements IStamper {
           const cn: CircuitNode = { links: [], internal: false };
           const cnl: CircuitNodeLink = { num: j, elmId: ce.id };
           cn.links.push(cnl);
-          ce.setNode(j, this.nodeList.length);
+          const nodeIndex = this.nodeList.length;
+          ce.setNode(j, nodeIndex);
           if (cln) {
-            cln.node = this.nodeList.length;
+            cln.node = nodeIndex;
           } else {
-            this.nodeMap.set(k, { node: this.nodeList.length });
+            this.nodeMap.set(k, { node: nodeIndex });
           }
           this.nodeList.push(cn);
         } else {
@@ -457,7 +458,8 @@ export class Circuit implements IStamper {
         const cn: CircuitNode = { links: [], internal: true };
         const cnl: CircuitNodeLink = { num: j + posts, elmId: ce.id };
         cn.links.push(cnl);
-        ce.setNode(j + posts, this.nodeList.length);
+        const nodeIndex = this.nodeList.length;
+        ce.setNode(j + posts, nodeIndex);
         this.nodeList.push(cn);
       }
 
@@ -509,6 +511,14 @@ export class Circuit implements IStamper {
       }
     }
 
+    // Build a lookup map of nodeKey + '_' + wire.id -> wire edge object to avoid O(N) array.find inside the loop
+    const wireEdgeMap = new Map<string, { wire: WireElement, isForward: boolean, isChord: boolean }>();
+    for (const [nodeKey, nodeData] of wireNodes.entries()) {
+      for (const w of nodeData.wires) {
+        wireEdgeMap.set(`${nodeKey}_${w.wire.id}`, w);
+      }
+    }
+
     // DFS to find Spanning Tree and identify chord edges
     const visitedNodes = new Set<string>();
     const dfsForest: WireTreeNode[] = [];
@@ -541,8 +551,7 @@ export class Circuit implements IStamper {
 
           if (visitedNodes.has(nextKey)) {
             edge.isChord = true;
-            const destNode = wireNodes.get(nextKey)!;
-            const revEdge = destNode.wires.find(w => w.wire === edge.wire);
+            const revEdge = wireEdgeMap.get(`${nextKey}_${edge.wire.id}`);
             if (revEdge) revEdge.isChord = true;
           } else {
             visitedNodes.add(nextKey);
