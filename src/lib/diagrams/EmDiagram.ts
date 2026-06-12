@@ -2,6 +2,17 @@ import type { EmConfig, EmCharge, EmParticle } from '../types';
 import { PhysicsCanvas } from '../PhysicsCanvas';
 import type { EnergyStatePoint } from './GraphModule';
 
+interface CageFace {
+  constantAxis: 'x' | 'y' | 'z';
+  constantVal: number;
+  uAxis: 'x' | 'y' | 'z';
+  uMin: number;
+  uMax: number;
+  vAxis: 'x' | 'y' | 'z';
+  vMin: number;
+  vMax: number;
+}
+
 export class EmDiagram {
   public pc: PhysicsCanvas;
   public config!: EmConfig;
@@ -175,54 +186,72 @@ export class EmDiagram {
   }
 
   /**
-   * Calculates the electric potential V at point (x, y)
+   * Calculates the electric potential V at point (x, y, z)
    */
-  public getPotentialAt(x: number, y: number): number {
+  public getPotentialAt3D(x: number, y: number, z: number): number {
     let totalPotential = 0;
     for (const c of this.charges) {
       const dx = x - c.x;
       const dy = y - c.y;
-      const dist = Math.sqrt(dx * dx + dy * dy + this.epsilonSq);
+      const dz = z - (c.z || 0);
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz + this.epsilonSq);
       totalPotential += (this.ke * c.q) / dist;
     }
     return totalPotential;
+  }
+
+  public getFieldAt3D(x: number, y: number, z: number): { ex: number; ey: number; ez: number } {
+    let ex = 0;
+    let ey = 0;
+    let ez = 0;
+    for (const c of this.charges) {
+      const dx = x - c.x;
+      const dy = y - c.y;
+      const dz = z - (c.z || 0);
+      const distSq = dx * dx + dy * dy + dz * dz + this.epsilonSq;
+      const distCube = Math.pow(distSq, 1.5);
+      const mag = (this.ke * c.q) / distCube;
+      ex += mag * dx;
+      ey += mag * dy;
+      ez += mag * dz;
+    }
+    return { ex, ey, ez };
+  }
+
+  /**
+   * Calculates the electric potential V at point (x, y)
+   */
+  public getPotentialAt(x: number, y: number): number {
+    return this.getPotentialAt3D(x, y, 0);
   }
 
   /**
    * Calculates the electric field vector E = (ex, ey) at point (x, y)
    */
   public getFieldAt(x: number, y: number): { ex: number; ey: number } {
-    let ex = 0;
-    let ey = 0;
-    for (const c of this.charges) {
-      const dx = x - c.x;
-      const dy = y - c.y;
-      const distSq = dx * dx + dy * dy + this.epsilonSq;
-      const distCube = Math.pow(distSq, 1.5);
-      const mag = (this.ke * c.q) / distCube;
-      ex += mag * dx;
-      ey += mag * dy;
-    }
-    return { ex, ey };
+    const f = this.getFieldAt3D(x, y, 0);
+    return { ex: f.ex, ey: f.ey };
   }
 
   private drawEquipotentials(canvas: PhysicsCanvas): void {
-    const width = canvas.canvas.clientWidth;
-    const height = canvas.canvas.clientHeight;
     const ctx = canvas.ctx;
 
-    // 1. Grid parameters
-    const cellSize = 15; // pixels
-    const cols = Math.ceil(width / cellSize);
-    const rows = Math.ceil(height / cellSize);
+    // 1. Grid parameters in physics space
+    const xMin = -8, xMax = 8;
+    const yMin = -6, yMax = 6;
+    const cols = 50;
+    const rows = 40;
+    const dx = (xMax - xMin) / cols;
+    const dy = (yMax - yMin) / rows;
 
     // 2. Precompute potential grid
     const grid: number[][] = [];
     for (let c = 0; c <= cols; c++) {
       grid[c] = [];
       for (let r = 0; r <= rows; r++) {
-        const phys = canvas.toPhysics(c * cellSize, r * cellSize);
-        grid[c][r] = this.getPotentialAt(phys.x, phys.y);
+        const x = xMin + c * dx;
+        const y = yMin + r * dy;
+        grid[c][r] = this.getPotentialAt3D(x, y, 0);
       }
     }
 
@@ -253,10 +282,10 @@ export class EmDiagram {
         const minV = Math.min(v_tl, v_tr, v_br, v_bl);
         const maxV = Math.max(v_tl, v_tr, v_br, v_bl);
 
-        const x0 = c * cellSize;
-        const y0 = r * cellSize;
-        const x1 = (c + 1) * cellSize;
-        const y1 = (r + 1) * cellSize;
+        const x0 = xMin + c * dx;
+        const y0 = yMin + r * dy;
+        const x1 = xMin + (c + 1) * dx;
+        const y1 = yMin + (r + 1) * dy;
 
         for (const V_target of V_targets) {
           // Optimization: check if contour target is within the range of cell corners
@@ -275,25 +304,31 @@ export class EmDiagram {
           if (t_tl !== t_bl) points.push(lerp(x0, y0, x0, y1, v_tl, v_bl, V_target));
 
           if (points.length === 2) {
+            const p1 = this.project(points[0].x, points[0].y, 0);
+            const p2 = this.project(points[1].x, points[1].y, 0);
             ctx.beginPath();
-            ctx.moveTo(points[0].x, points[0].y);
-            ctx.lineTo(points[1].x, points[1].y);
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
             ctx.stroke();
           } else if (points.length === 4) {
             const v_center = (v_tl + v_tr + v_br + v_bl) / 4;
+            const p1 = this.project(points[0].x, points[0].y, 0);
+            const p2 = this.project(points[1].x, points[1].y, 0);
+            const p3 = this.project(points[2].x, points[2].y, 0);
+            const p4 = this.project(points[3].x, points[3].y, 0);
             ctx.beginPath();
             if (v_center >= V_target) {
               // Connect Top (0) to Left (3), and Right (1) to Bottom (2)
-              ctx.moveTo(points[0].x, points[0].y);
-              ctx.lineTo(points[3].x, points[3].y);
-              ctx.moveTo(points[1].x, points[1].y);
-              ctx.lineTo(points[2].x, points[2].y);
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p4.x, p4.y);
+              ctx.moveTo(p2.x, p2.y);
+              ctx.lineTo(p3.x, p3.y);
             } else {
               // Connect Top (0) to Right (1), and Bottom (2) to Left (3)
-              ctx.moveTo(points[0].x, points[0].y);
-              ctx.lineTo(points[1].x, points[1].y);
-              ctx.moveTo(points[2].x, points[2].y);
-              ctx.lineTo(points[3].x, points[3].y);
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.moveTo(p3.x, p3.y);
+              ctx.lineTo(p4.x, p4.y);
             }
             ctx.stroke();
           }
@@ -305,40 +340,35 @@ export class EmDiagram {
   }
 
   private drawFieldGrid(canvas: PhysicsCanvas): void {
-    const width = canvas.canvas.clientWidth;
-    const height = canvas.canvas.clientHeight;
-    const spacing = 30; // 30px spacing
-
     const isDark = canvas.theme === 'dark';
     const baseColorPrefix = isDark ? 'rgba(255, 255, 255,' : 'rgba(0, 0, 0,';
 
     // Min distance from charge to avoid arrow overlap
-    const minDistanceSq = Math.pow(15 / canvas.scale, 2);
+    const minDistanceSq = 0.5 * 0.5; // 0.5 physics units
 
-    for (let sx = spacing / 2; sx < width; sx += spacing) {
-      for (let sy = spacing / 2; sy < height; sy += spacing) {
-        const p = canvas.toPhysics(sx, sy);
-
+    for (let px = -8; px <= 8; px += 1.0) {
+      for (let py = -6; py <= 6; py += 1.0) {
         // Singularity/overlap check: do not draw arrow if inside or too close to any charge center
         let tooClose = false;
         for (const c of this.charges) {
-          const dx = p.x - c.x;
-          const dy = p.y - c.y;
-          if (dx * dx + dy * dy < minDistanceSq) {
+          const dx = px - c.x;
+          const dy = py - c.y;
+          const dz = 0 - (c.z || 0);
+          if (dx * dx + dy * dy + dz * dz < minDistanceSq) {
             tooClose = true;
             break;
           }
         }
         if (tooClose) continue;
 
-        const E = this.getFieldAt(p.x, p.y);
-        const mag = Math.sqrt(E.ex * E.ex + E.ey * E.ey);
+        const E = this.getFieldAt3D(px, py, 0);
+        const mag = Math.sqrt(E.ex * E.ex + E.ey * E.ey + E.ez * E.ez);
         if (mag < 1e-4) continue;
 
         // Non-linear arrow length scaling using clamped arctan
-        const maxLength = 18; // px
+        const maxLength = 0.6; // physics units
         const scaledLength = maxLength * (2 / Math.PI) * Math.atan(mag * 0.05);
-        if (scaledLength < 2) continue;
+        if (scaledLength < 0.05) continue;
 
         // Fade arrow opacity in weak fields
         const opacity = Math.min(1.0, mag * 0.1) * 0.45;
@@ -346,17 +376,19 @@ export class EmDiagram {
 
         const ux = E.ex / mag;
         const uy = E.ey / mag;
+        const uz = E.ez / mag;
 
-        const scaledLengthPhys = scaledLength / canvas.scale;
-        const fx = p.x - ux * (scaledLengthPhys / 2);
-        const fy = p.y - uy * (scaledLengthPhys / 2);
-        const tx = p.x + ux * (scaledLengthPhys / 2);
-        const ty = p.y + uy * (scaledLengthPhys / 2);
+        const fx = px - ux * (scaledLength / 2);
+        const fy = py - uy * (scaledLength / 2);
+        const fz = 0 - uz * (scaledLength / 2);
+        const tx = px + ux * (scaledLength / 2);
+        const ty = py + uy * (scaledLength / 2);
+        const tz = 0 + uz * (scaledLength / 2);
 
         const color = `${baseColorPrefix} ${opacity})`;
-        const headSize = Math.max(3, scaledLength * 0.35);
+        const headSize = Math.max(3, scaledLength * canvas.scale * 0.35);
 
-        canvas.drawArrow(fx, fy, tx, ty, color, '', {
+        this.drawArrow3D(fx, fy, fz, tx, ty, tz, color, {
           lineWidth: 1.2,
           headSize: headSize
         });
@@ -367,35 +399,38 @@ export class EmDiagram {
   private getNextPointRK2(
     x: number,
     y: number,
+    z: number,
     ds: number,
     forward: boolean
-  ): { x: number; y: number } | null {
-    const E1 = this.getFieldAt(x, y);
-    const mag1 = Math.sqrt(E1.ex * E1.ex + E1.ey * E1.ey);
+  ): { x: number; y: number; z: number } | null {
+    const E1 = this.getFieldAt3D(x, y, z);
+    const mag1 = Math.sqrt(E1.ex * E1.ex + E1.ey * E1.ey + E1.ez * E1.ez);
     if (mag1 < 1e-4) return null;
 
     const dir1x = (E1.ex / mag1) * (forward ? 1 : -1);
     const dir1y = (E1.ey / mag1) * (forward ? 1 : -1);
+    const dir1z = (E1.ez / mag1) * (forward ? 1 : -1);
 
     const midX = x + dir1x * (ds / 2);
     const midY = y + dir1y * (ds / 2);
+    const midZ = z + dir1z * (ds / 2);
 
-    const E2 = this.getFieldAt(midX, midY);
-    const mag2 = Math.sqrt(E2.ex * E2.ex + E2.ey * E2.ey);
+    const E2 = this.getFieldAt3D(midX, midY, midZ);
+    const mag2 = Math.sqrt(E2.ex * E2.ex + E2.ey * E2.ey + E2.ez * E2.ez);
     if (mag2 < 1e-4) return null;
 
     const dir2x = (E2.ex / mag2) * (forward ? 1 : -1);
     const dir2y = (E2.ey / mag2) * (forward ? 1 : -1);
+    const dir2z = (E2.ez / mag2) * (forward ? 1 : -1);
 
     return {
       x: x + dir2x * ds,
-      y: y + dir2y * ds
+      y: y + dir2y * ds,
+      z: z + dir2z * ds
     };
   }
 
   private drawFieldLines(canvas: PhysicsCanvas): void {
-    const width = canvas.canvas.clientWidth;
-    const height = canvas.canvas.clientHeight;
     const ctx = canvas.ctx;
     const isDark = canvas.theme === 'dark';
 
@@ -404,17 +439,14 @@ export class EmDiagram {
     ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(0, 0, 0, 0.22)';
     ctx.lineWidth = 1.2;
 
-    // Tracing strategy:
-    // If there are positive charges, trace forward from positive charges.
-    // If there are only negative charges, trace backward from negative charges.
     const hasPositive = this.charges.some(c => c.q > 0);
     const startCharges = hasPositive
       ? this.charges.filter(c => c.q > 0)
       : this.charges.filter(c => c.q < 0);
     const forward = hasPositive;
 
-    const rStart = 15 / canvas.scale; // start slightly outside charge radius (14px)
-    const hitRadiusSq = Math.pow(14 / canvas.scale, 2);
+    const rStart = 0.315; // slightly outside physical charge radius (0.3)
+    const hitRadiusSq = 0.3 * 0.3;
 
     for (const c of startCharges) {
       const numLines = Math.round(Math.abs(c.q) * 8);
@@ -424,28 +456,26 @@ export class EmDiagram {
         const angle = (i * 2 * Math.PI) / numLines;
         let px = c.x + rStart * Math.cos(angle);
         let py = c.y + rStart * Math.sin(angle);
+        let pz = (c.z || 0);
 
-        const path: { x: number; y: number }[] = [{ x: px, y: py }];
+        const path: { x: number; y: number; z: number }[] = [{ x: px, y: py, z: pz }];
         let stepCount = 0;
         const maxSteps = 300;
         const ds = 0.08;
 
         while (stepCount < maxSteps) {
-          const next = this.getNextPointRK2(px, py, ds, forward);
+          const next = this.getNextPointRK2(px, py, pz, ds, forward);
           if (!next) break;
 
           px = next.x;
           py = next.y;
-          path.push({ x: px, y: py });
+          pz = next.z;
+          path.push({ x: px, y: py, z: pz });
 
           // 1. Off-screen boundary termination check
-          const screenPos = canvas.toScreen(px, py);
-          const margin = 50;
           if (
-            screenPos.x < -margin ||
-            screenPos.x > width + margin ||
-            screenPos.y < -margin ||
-            screenPos.y > height + margin
+            px < -20 || px > 20 ||
+            py < -15 || py > 15
           ) {
             break;
           }
@@ -453,13 +483,13 @@ export class EmDiagram {
           // 2. Collision with other charges check
           let hitOther = false;
           for (const other of this.charges) {
-            // Do not immediately collide with the source starting charge
             if (other.id === c.id && path.length < 5) continue;
 
             const dx = px - other.x;
             const dy = py - other.y;
-            if (dx * dx + dy * dy < hitRadiusSq) {
-              path.push({ x: other.x, y: other.y });
+            const dz = pz - (other.z || 0);
+            if (dx * dx + dy * dy + dz * dz < hitRadiusSq) {
+              path.push({ x: other.x, y: other.y, z: (other.z || 0) });
               hitOther = true;
               break;
             }
@@ -472,10 +502,10 @@ export class EmDiagram {
         // Draw the path
         if (path.length >= 2) {
           ctx.beginPath();
-          const startPos = canvas.toScreen(path[0].x, path[0].y);
+          const startPos = this.project(path[0].x, path[0].y, path[0].z);
           ctx.moveTo(startPos.x, startPos.y);
           for (let j = 1; j < path.length; j++) {
-            const pt = canvas.toScreen(path[j].x, path[j].y);
+            const pt = this.project(path[j].x, path[j].y, path[j].z);
             ctx.lineTo(pt.x, pt.y);
           }
           ctx.stroke();
@@ -531,8 +561,6 @@ export class EmDiagram {
 
   private drawBField(canvas: PhysicsCanvas): void {
     if (!this.config || Math.abs(this.config.bField) < 1e-4) return;
-    const width = canvas.canvas.clientWidth;
-    const height = canvas.canvas.clientHeight;
     const ctx = canvas.ctx;
     const isDark = canvas.theme === 'dark';
     const bColor = isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.15)';
@@ -542,63 +570,59 @@ export class EmDiagram {
     ctx.fillStyle = bColor;
     ctx.lineWidth = 1.0;
 
-    const spacing = 45; // 45px grid spacing for symbols
     const B = this.config.bField;
     const mode = this.config.bFieldMode;
 
-    if (mode === 'symbols') {
-      for (let x = spacing / 2; x < width; x += spacing) {
-        for (let y = spacing / 2; y < height; y += spacing) {
+    // Grid in physics space on Z=0 plane
+    for (let px = -8; px <= 8; px += 1.5) {
+      for (let py = -6; py <= 6; py += 1.5) {
+        const screenPos = this.project(px, py, 0);
+
+        if (mode === 'symbols') {
           ctx.beginPath();
-          ctx.arc(x, y, 6, 0, 2 * Math.PI);
+          ctx.arc(screenPos.x, screenPos.y, 6, 0, 2 * Math.PI);
           ctx.stroke();
 
           if (B > 0) {
             // Out of page: dot
             ctx.beginPath();
-            ctx.arc(x, y, 1.5, 0, 2 * Math.PI);
+            ctx.arc(screenPos.x, screenPos.y, 1.5, 0, 2 * Math.PI);
             ctx.fill();
           } else {
             // Into page: cross
             const r = 3.5;
             ctx.beginPath();
-            ctx.moveTo(x - r, y - r);
-            ctx.lineTo(x + r, y + r);
-            ctx.moveTo(x + r, y - r);
-            ctx.lineTo(x - r, y + r);
+            ctx.moveTo(screenPos.x - r, screenPos.y - r);
+            ctx.lineTo(screenPos.x + r, screenPos.y + r);
+            ctx.moveTo(screenPos.x + r, screenPos.y - r);
+            ctx.lineTo(screenPos.x - r, screenPos.y + r);
             ctx.stroke();
           }
-        }
-      }
-    } else {
-      // Field lines: draw perspective vector arrows indicating depth
-      for (let x = spacing / 2; x < width; x += spacing) {
-        for (let y = spacing / 2; y < height; y += spacing) {
+        } else {
+          // Field lines: draw perspective vector arrows indicating depth
           if (B > 0) {
-            // Out of page: draw dot and small perspective arrowhead pointing out
             ctx.beginPath();
-            ctx.arc(x, y, 2, 0, 2 * Math.PI);
+            ctx.arc(screenPos.x, screenPos.y, 2, 0, 2 * Math.PI);
             ctx.fill();
             ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x + 4, y - 4);
-            ctx.moveTo(x + 4, y - 4);
-            ctx.lineTo(x + 1, y - 4);
-            ctx.moveTo(x + 4, y - 4);
-            ctx.lineTo(x + 4, y - 1);
+            ctx.moveTo(screenPos.x, screenPos.y);
+            ctx.lineTo(screenPos.x + 4, screenPos.y - 4);
+            ctx.moveTo(screenPos.x + 4, screenPos.y - 4);
+            ctx.lineTo(screenPos.x + 1, screenPos.y - 4);
+            ctx.moveTo(screenPos.x + 4, screenPos.y - 4);
+            ctx.lineTo(screenPos.x + 4, screenPos.y - 1);
             ctx.stroke();
           } else {
-            // Into page: draw cross and small depth ring
             const r = 4;
             ctx.beginPath();
-            ctx.moveTo(x - r, y - r);
-            ctx.lineTo(x + r, y + r);
-            ctx.moveTo(x + r, y - r);
-            ctx.lineTo(x - r, y + r);
+            ctx.moveTo(screenPos.x - r, screenPos.y - r);
+            ctx.lineTo(screenPos.x + r, screenPos.y + r);
+            ctx.moveTo(screenPos.x + r, screenPos.y - r);
+            ctx.lineTo(screenPos.x - r, screenPos.y + r);
             ctx.stroke();
             
             ctx.beginPath();
-            ctx.arc(x, y, 2.5, 0, 2 * Math.PI);
+            ctx.arc(screenPos.x, screenPos.y, 2.5, 0, 2 * Math.PI);
             ctx.stroke();
           }
         }
@@ -608,46 +632,221 @@ export class EmDiagram {
     ctx.restore();
   }
 
+  private getFacePointCoords(face: CageFace, u: number, v: number): [number, number, number] {
+    const coords: [number, number, number] = [0, 0, 0];
+    const axisIndex = { x: 0, y: 1, z: 2 };
+    coords[axisIndex[face.constantAxis]] = face.constantVal;
+    coords[axisIndex[face.uAxis]] = u;
+    coords[axisIndex[face.vAxis]] = v;
+    return coords;
+  }
+
+  private drawFace(canvas: PhysicsCanvas, face: CageFace, gridColor: string, borderColor: string): void {
+    const ctx = canvas.ctx;
+
+    // 1. Draw internal gridlines at multiples of 2.0
+    ctx.save();
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1.0;
+
+    // Internal u grid lines (lines along constant v)
+    for (let v = Math.ceil(face.vMin / 2) * 2; v <= Math.floor(face.vMax / 2) * 2; v += 2) {
+      if (v === face.vMin || v === face.vMax) continue; // skip boundaries
+      const p1 = this.project(...this.getFacePointCoords(face, face.uMin, v));
+      const p2 = this.project(...this.getFacePointCoords(face, face.uMax, v));
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+
+    // Internal v grid lines (lines along constant u)
+    for (let u = Math.ceil(face.uMin / 2) * 2; u <= Math.floor(face.uMax / 2) * 2; u += 2) {
+      if (u === face.uMin || u === face.uMax) continue; // skip boundaries
+      const p1 = this.project(...this.getFacePointCoords(face, u, face.vMin));
+      const p2 = this.project(...this.getFacePointCoords(face, u, face.vMax));
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Draw border perimeters
+    ctx.save();
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1.2;
+    const corners = [
+      this.project(...this.getFacePointCoords(face, face.uMin, face.vMin)),
+      this.project(...this.getFacePointCoords(face, face.uMax, face.vMin)),
+      this.project(...this.getFacePointCoords(face, face.uMax, face.vMax)),
+      this.project(...this.getFacePointCoords(face, face.uMin, face.vMax))
+    ];
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x, corners[0].y);
+    for (let i = 1; i < corners.length; i++) {
+      ctx.lineTo(corners[i].x, corners[i].y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawCentralAxes(): void {
+    const ctx = this.pc.ctx;
+    
+    // X axis (Red)
+    ctx.save();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2.0;
+    const xStart = this.project(-8, 0, 0);
+    const xEnd = this.project(8, 0, 0);
+    ctx.beginPath();
+    ctx.moveTo(xStart.x, xStart.y);
+    ctx.lineTo(xEnd.x, xEnd.y);
+    ctx.stroke();
+    ctx.restore();
+
+    // Y axis (Green)
+    ctx.save();
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2.0;
+    const yStart = this.project(0, -6, 0);
+    const yEnd = this.project(0, 6, 0);
+    ctx.beginPath();
+    ctx.moveTo(yStart.x, yStart.y);
+    ctx.lineTo(yEnd.x, yEnd.y);
+    ctx.stroke();
+    ctx.restore();
+
+    // Z axis (Blue)
+    ctx.save();
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 2.0;
+    const zStart = this.project(0, 0, -5);
+    const zEnd = this.project(0, 0, 5);
+    ctx.beginPath();
+    ctx.moveTo(zStart.x, zStart.y);
+    ctx.lineTo(zEnd.x, zEnd.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawArrow3D(
+    fx: number, fy: number, fz: number,
+    tx: number, ty: number, tz: number,
+    color: string,
+    options: { lineWidth?: number; headSize?: number; dashed?: boolean } = {}
+  ): void {
+    const from = this.project(fx, fy, fz);
+    const to = this.project(tx, ty, tz);
+
+    const lw = options.lineWidth || 2;
+    const hs = options.headSize || 12;
+    const isDashed = options.dashed || false;
+
+    const ctx = this.pc.ctx;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = lw;
+
+    if (isDashed) {
+      ctx.setLineDash([4, 4]);
+    } else {
+      ctx.setLineDash([]);
+    }
+
+    // Draw stem
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+
+    // Draw arrowhead
+    ctx.setLineDash([]);
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const angle = Math.atan2(dy, dx);
+
+    ctx.beginPath();
+    ctx.moveTo(to.x, to.y);
+    ctx.lineTo(
+      to.x - hs * Math.cos(angle - Math.PI / 6),
+      to.y - hs * Math.sin(angle - Math.PI / 6)
+    );
+    ctx.lineTo(
+      to.x - hs * Math.cos(angle + Math.PI / 6),
+      to.y - hs * Math.sin(angle + Math.PI / 6)
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   public draw(canvas: PhysicsCanvas, selectedChargeId: string | null = null): void {
     const ctx = canvas.ctx;
     canvas.clear();
     canvas.resetOrigin();
-    canvas.drawGrid(1);
 
-    // Draw equipotential isolines in the background
+    // 1. Define the 6 faces of the cage
+    const faces: CageFace[] = [
+      { constantAxis: 'x', constantVal: -8, uAxis: 'y', uMin: -6, uMax: 6, vAxis: 'z', vMin: -5, vMax: 5 },
+      { constantAxis: 'x', constantVal: 8, uAxis: 'y', uMin: -6, uMax: 6, vAxis: 'z', vMin: -5, vMax: 5 },
+      { constantAxis: 'y', constantVal: -6, uAxis: 'x', uMin: -8, uMax: 8, vAxis: 'z', vMin: -5, vMax: 5 },
+      { constantAxis: 'y', constantVal: 6, uAxis: 'x', uMin: -8, uMax: 8, vAxis: 'z', vMin: -5, vMax: 5 },
+      { constantAxis: 'z', constantVal: -5, uAxis: 'x', uMin: -8, uMax: 8, vAxis: 'y', vMin: -6, vMax: 6 },
+      { constantAxis: 'z', constantVal: 5, uAxis: 'x', uMin: -8, uMax: 8, vAxis: 'y', vMin: -6, vMax: 6 }
+    ];
+
+    // 2. Compute face depths and sort descending (furthest first)
+    const faceDepths = faces.map(face => {
+      const coords = this.getFacePointCoords(face, 0, 0);
+      const projected = this.project(coords[0], coords[1], coords[2]);
+      return { face, depth: projected.zRot };
+    });
+
+    faceDepths.sort((a, b) => b.depth - a.depth);
+
+    const isDark = canvas.theme === 'dark';
+    const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+    const borderColor = isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.25)';
+
+    // Pass 1: Render back faces (first 3 sorted faces)
+    for (let i = 0; i < 3; i++) {
+      this.drawFace(canvas, faceDepths[i].face, gridColor, borderColor);
+    }
+
+    // Pass 2: Render central X (Red), Y (Green), and Z (Blue) axes
+    this.drawCentralAxes();
+
+    // Pass 3: Render equipotentials, field grid, field lines, B-field, and particles projected at Z=0
     this.drawEquipotentials(canvas);
-
-    // Draw electric field vector grid
     this.drawFieldGrid(canvas);
-
-    // Draw electric field lines via RK2 integration
     this.drawFieldLines(canvas);
-
-    // Draw uniform B-field symbols or lines underneath particle trails and charges
     this.drawBField(canvas);
 
     // Draw particle trails
     ctx.save();
-    ctx.strokeStyle = '#eab308'; // Glowing yellow trail (from UI-SPEC.md)
+    ctx.strokeStyle = '#eab308'; // Glowing yellow trail
     ctx.lineWidth = 2.0;
     for (const p of this.particles) {
       if (p.trail.length < 2) continue;
       ctx.beginPath();
-      const startPos = canvas.toScreen(p.trail[0].x, p.trail[0].y);
+      const startPos = this.project(p.trail[0].x, p.trail[0].y, 0);
       ctx.moveTo(startPos.x, startPos.y);
       for (let i = 1; i < p.trail.length; i++) {
-        const pt = canvas.toScreen(p.trail[i].x, p.trail[i].y);
+        const pt = this.project(p.trail[i].x, p.trail[i].y, 0);
         ctx.lineTo(pt.x, pt.y);
       }
       ctx.stroke();
     }
     ctx.restore();
 
-    ctx.save();
-    
     // Draw charges
+    ctx.save();
     for (const c of this.charges) {
-      const screenPos = canvas.toScreen(c.x, c.y);
+      const screenPos = this.project(c.x, c.y, c.z || 0);
       const isSelected = c.id === selectedChargeId;
 
       // Draw dashed selection outline if selected
@@ -659,7 +858,7 @@ export class EmDiagram {
         ctx.shadowBlur = 8;
         ctx.shadowColor = '#6366f1';
         ctx.beginPath();
-        ctx.arc(screenPos.x, screenPos.y, 20, 0, 2 * Math.PI);
+        ctx.arc(screenPos.x, screenPos.y, 20 * screenPos.scale3d, 0, 2 * Math.PI);
         ctx.stroke();
         ctx.restore();
       }
@@ -675,7 +874,7 @@ export class EmDiagram {
 
       // Draw charge circle
       ctx.beginPath();
-      ctx.arc(screenPos.x, screenPos.y, 14, 0, 2 * Math.PI);
+      ctx.arc(screenPos.x, screenPos.y, 14 * screenPos.scale3d, 0, 2 * Math.PI);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -683,23 +882,22 @@ export class EmDiagram {
       // Draw sign / label (+ or -)
       ctx.save();
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 16px Outfit, sans-serif';
+      ctx.font = `bold ${Math.round(16 * screenPos.scale3d)}px Outfit, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const label = c.q >= 0 ? '+' : '-';
       ctx.fillText(label, screenPos.x, screenPos.y);
       ctx.restore();
     }
-    
     ctx.restore();
 
     // Draw active particles
     ctx.save();
     for (const p of this.particles) {
-      const screenPos = canvas.toScreen(p.x, p.y);
+      const screenPos = this.project(p.x, p.y, 0);
       ctx.beginPath();
-      ctx.arc(screenPos.x, screenPos.y, 6, 0, 2 * Math.PI);
-      ctx.fillStyle = p.q >= 0 ? '#ef4444' : '#3b82f6'; // positive red, negative blue
+      ctx.arc(screenPos.x, screenPos.y, 6 * screenPos.scale3d, 0, 2 * Math.PI);
+      ctx.fillStyle = p.q >= 0 ? '#ef4444' : '#3b82f6';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1;
       ctx.fill();
@@ -714,22 +912,22 @@ export class EmDiagram {
       const barrelTipX = this.config.gunX + Math.cos(angleRad) * barrelLen;
       const barrelTipY = this.config.gunY + Math.sin(angleRad) * barrelLen;
 
-      const gunScreen = canvas.toScreen(this.config.gunX, this.config.gunY);
-      const tipScreen = canvas.toScreen(barrelTipX, barrelTipY);
+      const gunScreen = this.project(this.config.gunX, this.config.gunY, 0);
+      const tipScreen = this.project(barrelTipX, barrelTipY, 0);
 
       // 1. Draw dashed initial velocity direction arrow
       const arrowLen = this.config.gunSpeed * 0.08;
       const arrowEndX = barrelTipX + Math.cos(angleRad) * arrowLen;
       const arrowEndY = barrelTipY + Math.sin(angleRad) * arrowLen;
-      canvas.drawArrow(barrelTipX, barrelTipY, arrowEndX, arrowEndY, 'rgba(168, 85, 247, 0.6)', '', { dashed: true, headSize: 8 });
+      this.drawArrow3D(barrelTipX, barrelTipY, 0, arrowEndX, arrowEndY, 0, 'rgba(168, 85, 247, 0.6)', { dashed: true, headSize: 8 * gunScreen.scale3d });
 
       // 2. Draw turret base outer circle
       ctx.save();
-      ctx.strokeStyle = '#a855f7'; // Purple accent (UI-SPEC.md)
+      ctx.strokeStyle = '#a855f7';
       ctx.fillStyle = canvas.theme === 'dark' ? 'rgba(168, 85, 247, 0.2)' : 'rgba(168, 85, 247, 0.1)';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.5 * gunScreen.scale3d;
       ctx.beginPath();
-      ctx.arc(gunScreen.x, gunScreen.y, 18, 0, 2 * Math.PI);
+      ctx.arc(gunScreen.x, gunScreen.y, 18 * gunScreen.scale3d, 0, 2 * Math.PI);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -737,7 +935,7 @@ export class EmDiagram {
       // 3. Draw thick barrel pointing at gunAngle
       ctx.save();
       ctx.strokeStyle = '#a855f7';
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 6 * gunScreen.scale3d;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(gunScreen.x, gunScreen.y);
@@ -749,9 +947,14 @@ export class EmDiagram {
       ctx.save();
       ctx.fillStyle = '#a855f7';
       ctx.beginPath();
-      ctx.arc(gunScreen.x, gunScreen.y, 10, 0, 2 * Math.PI);
+      ctx.arc(gunScreen.x, gunScreen.y, 10 * gunScreen.scale3d, 0, 2 * Math.PI);
       ctx.fill();
       ctx.restore();
+    }
+
+    // Pass 5: Render front faces (last 3 sorted faces)
+    for (let i = 3; i < 6; i++) {
+      this.drawFace(canvas, faceDepths[i].face, gridColor, borderColor);
     }
   }
 }
