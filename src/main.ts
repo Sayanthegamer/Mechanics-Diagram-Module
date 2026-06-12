@@ -1231,6 +1231,7 @@ function handleInteractionMove(clientX: number, clientY: number) {
       let speedVal = dist / 0.10;
       activeConfig.gunSpeed = Math.max(5, Math.min(30, speedVal));
       activeConfig.gunAngle = angleVal;
+      activeConfig.launchYaw = angleVal;
       applyConfig(activeConfig);
     }
   }
@@ -1350,6 +1351,9 @@ function handleInteractionEnd() {
     isDragging = false;
     dragTarget = null;
     pc.canvas.style.cursor = 'grab';
+    if (activeConfig.type === 'em') {
+      renderSliders(activeConfig);
+    }
   }
 }
 
@@ -2082,8 +2086,72 @@ function renderSliders(config: PhysicsConfig) {
       emConfig.gunSpeed = v;
     });
 
-    addSlider('Launch Angle (°)', 0, 360, 5, emConfig.gunAngle, (v) => {
-      emConfig.gunAngle = v;
+    addSlider('Launch Yaw (°)', 0, 360, 5, emConfig.launchYaw !== undefined ? emConfig.launchYaw : 0, (v) => {
+      emConfig.launchYaw = v;
+      emConfig.gunAngle = v; // sync 2D angle
+    });
+
+    addSlider('Launch Pitch (°)', -90, 90, 5, emConfig.launchPitch !== undefined ? emConfig.launchPitch : 0, (v) => {
+      emConfig.launchPitch = v;
+    });
+
+    addSlider('Launch Z (Turret)', -5, 5, 0.5, emConfig.gunZ !== undefined ? emConfig.gunZ : 0, (v) => {
+      emConfig.gunZ = v;
+    });
+
+    const sliceWrapper = document.createElement('div');
+    sliceWrapper.className = 'slider-wrapper';
+    sliceWrapper.style.marginBottom = '12px';
+    
+    const sliceLabel = document.createElement('label');
+    sliceLabel.style.display = 'block';
+    sliceLabel.style.fontSize = '12px';
+    sliceLabel.style.fontWeight = 'bold';
+    sliceLabel.style.marginBottom = '4px';
+    sliceLabel.innerText = 'Equipotential Plane Slice';
+    
+    const sliceEl = document.createElement('select');
+    sliceEl.className = 'select-preset';
+    sliceEl.style.width = '100%';
+    sliceEl.style.padding = '6px';
+    sliceEl.style.borderRadius = '4px';
+    sliceEl.style.backgroundColor = '#16161a';
+    sliceEl.style.color = '#fff';
+    sliceEl.style.border = '1px solid #3f3f46';
+    
+    const optXY = document.createElement('option');
+    optXY.value = 'xy';
+    optXY.innerText = 'XY Plane';
+    const optYZ = document.createElement('option');
+    optYZ.value = 'yz';
+    optYZ.innerText = 'YZ Plane';
+    const optXZ = document.createElement('option');
+    optXZ.value = 'xz';
+    optXZ.innerText = 'XZ Plane';
+    
+    sliceEl.appendChild(optXY);
+    sliceEl.appendChild(optYZ);
+    sliceEl.appendChild(optXZ);
+    
+    sliceEl.value = emConfig.slicePlane || 'xy';
+    sliceEl.addEventListener('change', () => {
+      emConfig.slicePlane = sliceEl.value as 'xy' | 'yz' | 'xz';
+      const bounds = emConfig.slicePlane === 'xy' ? 5 : (emConfig.slicePlane === 'yz' ? 8 : 6);
+      emConfig.sliceOffset = Math.max(-bounds, Math.min(bounds, emConfig.sliceOffset || 0));
+      applyConfig(emConfig);
+      renderSliders(emConfig);
+    });
+    
+    sliceWrapper.appendChild(sliceLabel);
+    sliceWrapper.appendChild(sliceEl);
+    dynamicSliders.appendChild(sliceWrapper);
+
+    const slicePlaneVal = emConfig.slicePlane || 'xy';
+    const offsetMin = slicePlaneVal === 'xy' ? -5 : (slicePlaneVal === 'yz' ? -8 : -6);
+    const offsetMax = slicePlaneVal === 'xy' ? 5 : (slicePlaneVal === 'yz' ? 8 : 6);
+    const labelName = `Slice Offset (${slicePlaneVal === 'xy' ? 'Z' : (slicePlaneVal === 'yz' ? 'X' : 'Y')})`;
+    addSlider(labelName, offsetMin, offsetMax, 0.5, emConfig.sliceOffset !== undefined ? emConfig.sliceOffset : 0, (v) => {
+      emConfig.sliceOffset = v;
     });
 
     const actionBtnContainer = document.createElement('div');

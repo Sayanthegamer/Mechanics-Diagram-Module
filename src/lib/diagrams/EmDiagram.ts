@@ -277,22 +277,44 @@ export class EmDiagram {
   private drawEquipotentials(canvas: PhysicsCanvas): void {
     const ctx = canvas.ctx;
 
-    // 1. Grid parameters in physics space
-    const xMin = -8, xMax = 8;
-    const yMin = -6, yMax = 6;
+    // 1. Grid parameters in physics space depending on active slice plane
+    const slicePlaneVal = this.config ? (this.config.slicePlane || 'xy') : 'xy';
+    const offset = this.config ? (this.config.sliceOffset || 0) : 0;
+
+    let uMin = -8, uMax = 8;
+    let vMin = -6, vMax = 6;
+    if (slicePlaneVal === 'yz') {
+      uMin = -6; uMax = 6;
+      vMin = -5; vMax = 5;
+    } else if (slicePlaneVal === 'xz') {
+      uMin = -8; uMax = 8;
+      vMin = -5; vMax = 5;
+    }
+
     const cols = 50;
     const rows = 40;
-    const dx = (xMax - xMin) / cols;
-    const dy = (yMax - yMin) / rows;
+    const du = (uMax - uMin) / cols;
+    const dv = (vMax - vMin) / rows;
+
+    const get3DCoords = (u: number, v: number): { x: number; y: number; z: number } => {
+      if (slicePlaneVal === 'yz') {
+        return { x: offset, y: u, z: v };
+      } else if (slicePlaneVal === 'xz') {
+        return { x: u, y: offset, z: v };
+      } else {
+        return { x: u, y: v, z: offset };
+      }
+    };
 
     // 2. Precompute potential grid
     const grid: number[][] = [];
     for (let c = 0; c <= cols; c++) {
       grid[c] = [];
       for (let r = 0; r <= rows; r++) {
-        const x = xMin + c * dx;
-        const y = yMin + r * dy;
-        grid[c][r] = this.getPotentialAt3D(x, y, 0);
+        const u = uMin + c * du;
+        const v = vMin + r * dv;
+        const pt3d = get3DCoords(u, v);
+        grid[c][r] = this.getPotentialAt3D(pt3d.x, pt3d.y, pt3d.z);
       }
     }
 
@@ -323,10 +345,10 @@ export class EmDiagram {
         const minV = Math.min(v_tl, v_tr, v_br, v_bl);
         const maxV = Math.max(v_tl, v_tr, v_br, v_bl);
 
-        const x0 = xMin + c * dx;
-        const y0 = yMin + r * dy;
-        const x1 = xMin + (c + 1) * dx;
-        const y1 = yMin + (r + 1) * dy;
+        const u0 = uMin + c * du;
+        const v0 = vMin + r * dv;
+        const u1 = uMin + (c + 1) * du;
+        const v1 = vMin + (r + 1) * dv;
 
         for (const V_target of V_targets) {
           // Optimization: check if contour target is within the range of cell corners
@@ -339,24 +361,30 @@ export class EmDiagram {
 
           const points: { x: number; y: number }[] = [];
 
-          if (t_tl !== t_tr) points.push(lerp(x0, y0, x1, y0, v_tl, v_tr, V_target));
-          if (t_tr !== t_br) points.push(lerp(x1, y0, x1, y1, v_tr, v_br, V_target));
-          if (t_bl !== t_br) points.push(lerp(x0, y1, x1, y1, v_bl, v_br, V_target));
-          if (t_tl !== t_bl) points.push(lerp(x0, y0, x0, y1, v_tl, v_bl, V_target));
+          if (t_tl !== t_tr) points.push(lerp(u0, v0, u1, v0, v_tl, v_tr, V_target));
+          if (t_tr !== t_br) points.push(lerp(u1, v0, u1, v1, v_tr, v_br, V_target));
+          if (t_bl !== t_br) points.push(lerp(u0, v1, u1, v1, v_bl, v_br, V_target));
+          if (t_tl !== t_bl) points.push(lerp(u0, v0, u0, v1, v_tl, v_bl, V_target));
 
           if (points.length === 2) {
-            const p1 = this.project(points[0].x, points[0].y, 0);
-            const p2 = this.project(points[1].x, points[1].y, 0);
+            const pt3d0 = get3DCoords(points[0].x, points[0].y);
+            const pt3d1 = get3DCoords(points[1].x, points[1].y);
+            const p1 = this.project(pt3d0.x, pt3d0.y, pt3d0.z);
+            const p2 = this.project(pt3d1.x, pt3d1.y, pt3d1.z);
             ctx.beginPath();
             ctx.moveTo(p1.x, p1.y);
             ctx.lineTo(p2.x, p2.y);
             ctx.stroke();
           } else if (points.length === 4) {
             const v_center = (v_tl + v_tr + v_br + v_bl) / 4;
-            const p1 = this.project(points[0].x, points[0].y, 0);
-            const p2 = this.project(points[1].x, points[1].y, 0);
-            const p3 = this.project(points[2].x, points[2].y, 0);
-            const p4 = this.project(points[3].x, points[3].y, 0);
+            const pt3d0 = get3DCoords(points[0].x, points[0].y);
+            const pt3d1 = get3DCoords(points[1].x, points[1].y);
+            const pt3d2 = get3DCoords(points[2].x, points[2].y);
+            const pt3d3 = get3DCoords(points[3].x, points[3].y);
+            const p1 = this.project(pt3d0.x, pt3d0.y, pt3d0.z);
+            const p2 = this.project(pt3d1.x, pt3d1.y, pt3d1.z);
+            const p3 = this.project(pt3d2.x, pt3d2.y, pt3d2.z);
+            const p4 = this.project(pt3d3.x, pt3d3.y, pt3d3.z);
             ctx.beginPath();
             if (v_center >= V_target) {
               // Connect Top (0) to Left (3), and Right (1) to Bottom (2)
@@ -636,73 +664,69 @@ export class EmDiagram {
     if (!this.config || Math.abs(this.config.bField) < 1e-4) return;
     const ctx = canvas.ctx;
     const isDark = canvas.theme === 'dark';
-    const bColor = isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.15)';
-
-    ctx.save();
-    ctx.strokeStyle = bColor;
-    ctx.fillStyle = bColor;
-    ctx.lineWidth = 1.0;
-
     const B = this.config.bField;
     const mode = this.config.bFieldMode;
 
-    // Grid in physics space on Z=0 plane
-    for (let px = -8; px <= 8; px += 1.5) {
-      for (let py = -6; py <= 6; py += 1.5) {
-        const screenPos = this.project(px, py, 0);
+    if (mode === 'lines') {
+      const purpleColor = 'rgba(168, 85, 247, 0.4)';
+      // Grid points in XY plane for parallel lines
+      for (let px = -6; px <= 6; px += 3.0) {
+        for (let py = -4.5; py <= 4.5; py += 3.0) {
+          const zStart = B > 0 ? -5 : 5;
+          const zEnd = B > 0 ? 5 : -5;
+          this.drawArrow3D(px, py, zStart, px, py, zEnd, purpleColor, {
+            lineWidth: 1.5,
+            headSize: 8
+          });
+        }
+      }
+    } else if (mode === 'symbols') {
+      const bColor = isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.15)';
+      const gridPoints: { x: number; y: number }[] = [];
+      for (let px = -6; px <= 6; px += 2.0) {
+        for (let py = -4.5; py <= 4.5; py += 2.0) {
+          gridPoints.push({ x: px, y: py });
+        }
+      }
 
-        if (mode === 'symbols') {
+      // Draw symbols on Z = -5 and Z = 5
+      const facesZ = [-5, 5];
+      for (const fz of facesZ) {
+        for (const pt of gridPoints) {
+          const proj = this.project(pt.x, pt.y, fz);
+          const r = 5 * proj.scale3d;
+          if (r < 1.0) continue;
+
+          const isExit = (fz === 5 && B > 0) || (fz === -5 && B < 0);
+
+          ctx.save();
+          ctx.strokeStyle = bColor;
+          ctx.fillStyle = bColor;
+          ctx.lineWidth = 1.0 * proj.scale3d;
+
           ctx.beginPath();
-          ctx.arc(screenPos.x, screenPos.y, 6, 0, 2 * Math.PI);
+          ctx.arc(proj.x, proj.y, r, 0, 2 * Math.PI);
           ctx.stroke();
 
-          if (B > 0) {
+          if (isExit) {
             // Out of page: dot
             ctx.beginPath();
-            ctx.arc(screenPos.x, screenPos.y, 1.5, 0, 2 * Math.PI);
+            ctx.arc(proj.x, proj.y, 1.5 * proj.scale3d, 0, 2 * Math.PI);
             ctx.fill();
           } else {
             // Into page: cross
-            const r = 3.5;
+            const size = r * 0.7;
             ctx.beginPath();
-            ctx.moveTo(screenPos.x - r, screenPos.y - r);
-            ctx.lineTo(screenPos.x + r, screenPos.y + r);
-            ctx.moveTo(screenPos.x + r, screenPos.y - r);
-            ctx.lineTo(screenPos.x - r, screenPos.y + r);
+            ctx.moveTo(proj.x - size, proj.y - size);
+            ctx.lineTo(proj.x + size, proj.y + size);
+            ctx.moveTo(proj.x + size, proj.y - size);
+            ctx.lineTo(proj.x - size, proj.y + size);
             ctx.stroke();
           }
-        } else {
-          // Field lines: draw perspective vector arrows indicating depth
-          if (B > 0) {
-            ctx.beginPath();
-            ctx.arc(screenPos.x, screenPos.y, 2, 0, 2 * Math.PI);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(screenPos.x, screenPos.y);
-            ctx.lineTo(screenPos.x + 4, screenPos.y - 4);
-            ctx.moveTo(screenPos.x + 4, screenPos.y - 4);
-            ctx.lineTo(screenPos.x + 1, screenPos.y - 4);
-            ctx.moveTo(screenPos.x + 4, screenPos.y - 4);
-            ctx.lineTo(screenPos.x + 4, screenPos.y - 1);
-            ctx.stroke();
-          } else {
-            const r = 4;
-            ctx.beginPath();
-            ctx.moveTo(screenPos.x - r, screenPos.y - r);
-            ctx.lineTo(screenPos.x + r, screenPos.y + r);
-            ctx.moveTo(screenPos.x + r, screenPos.y - r);
-            ctx.lineTo(screenPos.x - r, screenPos.y + r);
-            ctx.stroke();
-            
-            ctx.beginPath();
-            ctx.arc(screenPos.x, screenPos.y, 2.5, 0, 2 * Math.PI);
-            ctx.stroke();
-          }
+          ctx.restore();
         }
       }
     }
-
-    ctx.restore();
   }
 
   private getFacePointCoords(face: CageFace, u: number, v: number): [number, number, number] {
@@ -1015,21 +1039,29 @@ export class EmDiagram {
     }
     ctx.restore();
 
-    // Draw particle gun turret
+    // Draw particle gun turret in 3D
     if (this.config) {
-      const angleRad = this.config.gunAngle * Math.PI / 180;
+      const yaw = this.config.launchYaw !== undefined ? this.config.launchYaw : this.config.gunAngle;
+      const pitch = this.config.launchPitch !== undefined ? this.config.launchPitch : 0;
+      const yawRad = yaw * Math.PI / 180;
+      const pitchRad = pitch * Math.PI / 180;
       const barrelLen = 0.8; // physics units
-      const barrelTipX = this.config.gunX + Math.cos(angleRad) * barrelLen;
-      const barrelTipY = this.config.gunY + Math.sin(angleRad) * barrelLen;
+      
+      const gunZVal = this.config.gunZ !== undefined ? this.config.gunZ : 0;
 
-      const gunScreen = this.project(this.config.gunX, this.config.gunY, 0);
-      const tipScreen = this.project(barrelTipX, barrelTipY, 0);
+      const barrelTipX = this.config.gunX + Math.cos(pitchRad) * Math.cos(yawRad) * barrelLen;
+      const barrelTipY = this.config.gunY + Math.cos(pitchRad) * Math.sin(yawRad) * barrelLen;
+      const barrelTipZ = gunZVal + Math.sin(pitchRad) * barrelLen;
+
+      const gunScreen = this.project(this.config.gunX, this.config.gunY, gunZVal);
+      const tipScreen = this.project(barrelTipX, barrelTipY, barrelTipZ);
 
       // 1. Draw dashed initial velocity direction arrow
       const arrowLen = this.config.gunSpeed * 0.08;
-      const arrowEndX = barrelTipX + Math.cos(angleRad) * arrowLen;
-      const arrowEndY = barrelTipY + Math.sin(angleRad) * arrowLen;
-      this.drawArrow3D(barrelTipX, barrelTipY, 0, arrowEndX, arrowEndY, 0, 'rgba(168, 85, 247, 0.6)', { dashed: true, headSize: 8 * gunScreen.scale3d });
+      const arrowEndX = barrelTipX + Math.cos(pitchRad) * Math.cos(yawRad) * arrowLen;
+      const arrowEndY = barrelTipY + Math.cos(pitchRad) * Math.sin(yawRad) * arrowLen;
+      const arrowEndZ = barrelTipZ + Math.sin(pitchRad) * arrowLen;
+      this.drawArrow3D(barrelTipX, barrelTipY, barrelTipZ, arrowEndX, arrowEndY, arrowEndZ, 'rgba(168, 85, 247, 0.6)', { dashed: true, headSize: 8 * gunScreen.scale3d });
 
       // 2. Draw turret base outer circle
       ctx.save();
@@ -1042,7 +1074,7 @@ export class EmDiagram {
       ctx.stroke();
       ctx.restore();
 
-      // 3. Draw thick barrel pointing at gunAngle
+      // 3. Draw thick barrel pointing at aiming angles
       ctx.save();
       ctx.strokeStyle = '#a855f7';
       ctx.lineWidth = 6 * gunScreen.scale3d;
