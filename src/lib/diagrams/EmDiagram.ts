@@ -464,10 +464,7 @@ export class EmDiagram {
     const ctx = canvas.ctx;
     const isDark = canvas.theme === 'dark';
 
-    // Setup style
     ctx.save();
-    ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(0, 0, 0, 0.22)';
-    ctx.lineWidth = 1.2;
 
     const hasPositive = this.charges.some(c => c.q > 0);
     const startCharges = hasPositive
@@ -483,10 +480,19 @@ export class EmDiagram {
       if (numLines === 0) continue;
 
       for (let i = 0; i < numLines; i++) {
-        const angle = (i * 2 * Math.PI) / numLines;
-        let px = c.x + rStart * Math.cos(angle);
-        let py = c.y + rStart * Math.sin(angle);
-        let pz = (c.z || 0);
+        // Fibonacci sphere algorithm to distribute starting directions in 3D
+        const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+        const y = 1 - (2 * i + 1) / numLines;
+        const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = i * goldenAngle;
+
+        const dx = Math.cos(theta) * radiusAtY;
+        const dy = Math.sin(theta) * radiusAtY;
+        const dz = y;
+
+        let px = c.x + rStart * dx;
+        let py = c.y + rStart * dy;
+        let pz = (c.z || 0) + rStart * dz;
 
         const path: { x: number; y: number; z: number }[] = [{ x: px, y: py, z: pz }];
         let stepCount = 0;
@@ -505,7 +511,8 @@ export class EmDiagram {
           // 1. Off-screen boundary termination check
           if (
             px < -20 || px > 20 ||
-            py < -15 || py > 15
+            py < -15 || py > 15 ||
+            pz < -15 || pz > 15
           ) {
             break;
           }
@@ -529,16 +536,32 @@ export class EmDiagram {
           stepCount++;
         }
 
-        // Draw the path
+        // Draw the path segment-by-segment with depth fading
         if (path.length >= 2) {
-          ctx.beginPath();
-          const startPos = this.project(path[0].x, path[0].y, path[0].z);
-          ctx.moveTo(startPos.x, startPos.y);
+          let lastPt = this.project(path[0].x, path[0].y, path[0].z);
           for (let j = 1; j < path.length; j++) {
             const pt = this.project(path[j].x, path[j].y, path[j].z);
+            
+            // Average zRot of the segment's endpoints
+            const avgZRot = (lastPt.zRot + pt.zRot) / 2;
+            
+            // Map avgZRot from [-8, 8] to [0, 1]
+            const t = Math.max(0, Math.min(1, (avgZRot + 8) / 16));
+            
+            // Map t to stroke width [3px (closest) down to 1px (furthest)]
+            const strokeWidth = 3.0 - t * 2.0;
+            // Map t to opacity [100% (closest) down to 20% (furthest)]
+            const opacity = 1.0 - t * 0.8;
+            
+            ctx.beginPath();
+            ctx.moveTo(lastPt.x, lastPt.y);
             ctx.lineTo(pt.x, pt.y);
+            ctx.strokeStyle = isDark ? `rgba(255, 255, 255, ${opacity})` : `rgba(0, 0, 0, ${opacity})`;
+            ctx.lineWidth = strokeWidth;
+            ctx.stroke();
+            
+            lastPt = pt;
           }
-          ctx.stroke();
         }
       }
     }
