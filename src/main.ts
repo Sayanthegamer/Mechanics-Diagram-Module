@@ -10,6 +10,7 @@ import { FluidsDiagram } from './lib/diagrams/FluidsDiagram';
 import { GravityDiagram } from './lib/diagrams/GravityDiagram';
 import { ThermoDiagram } from './lib/diagrams/ThermoDiagram';
 import { EmDiagram } from './lib/diagrams/EmDiagram';
+import { EmiDiagram } from './lib/diagrams/EmiDiagram';
 import { GraphModule } from './lib/diagrams/GraphModule';
 import type { GraphMode } from './lib/diagrams/GraphModule';
 import { Circuit } from './lib/diagrams/circuit/circuit';
@@ -635,6 +636,36 @@ const PRESETS: Record<string, PhysicsConfig> = {
       { id: 'c1', type: 'capacitor', x: 200, y: 0, x2: 200, y2: 100, capacitance: 1e-6, esr: 0.1 },
       { id: 'w1', type: 'wire', x: 200, y: 100, x2: 0, y2: 100 }
     ]
+  },
+  'emi-rails': {
+    type: 'emi',
+    mode: 'rails',
+    barMass: 0.1,
+    barLength: 4.0,
+    resistance: 1.0,
+    bField: 1.5,
+    appliedForce: 0.5,
+    springK: 15,
+    magnetStrength: 1.2,
+    coilTurns: 20,
+    solenoidRadius: 0.8,
+    enableEmDamping: false,
+    springMode: false
+  },
+  'emi-solenoid': {
+    type: 'emi',
+    mode: 'solenoid',
+    barMass: 0.1,
+    barLength: 4.0,
+    resistance: 1.0,
+    bField: 1.5,
+    appliedForce: 0.5,
+    springK: 15,
+    magnetStrength: 1.2,
+    coilTurns: 20,
+    solenoidRadius: 0.8,
+    enableEmDamping: false,
+    springMode: true
   }
 };
 
@@ -662,6 +693,7 @@ let fluidsDiagram: FluidsDiagram;
 let gravityDiagram: GravityDiagram;
 let thermoDiagram: ThermoDiagram;
 let emDiagram: EmDiagram;
+let emiDiagram: EmiDiagram;
 let selectedChargeId: string | null = null;
 let circuitEngine: Circuit;
 let circuitDiagram: CircuitDiagram;
@@ -718,6 +750,7 @@ function init() {
   gravityDiagram = new GravityDiagram(pc);
   thermoDiagram = new ThermoDiagram(pc);
   emDiagram = new EmDiagram(pc);
+  emiDiagram = new EmiDiagram(pc);
   circuitEngine = new Circuit();
   circuitDiagram = new CircuitDiagram(pc);
   circuitDiagram.setCircuit(circuitEngine);
@@ -827,6 +860,15 @@ function handleInteractionStart(clientX: number, clientY: number) {
   let p = pc.toPhysics(sx, sy);
   if (activeConfig.type === 'em') {
     p = emDiagram.unprojectToZ0(sx, sy);
+  }
+
+  if (activeConfig.type === 'emi') {
+    const handled = emiDiagram.handleDragStart(p.x, p.y);
+    if (handled) {
+      isDragging = true;
+      dragTarget = 'emi';
+      return;
+    }
   }
 
   if (activeConfig.type === 'vector') {
@@ -1096,6 +1138,8 @@ function handleInteractionMove(clientX: number, clientY: number) {
       pc.resetOrigin();
       lastPanX = clientX;
       lastPanY = clientY;
+    } else if (dragTarget === 'emi') {
+      emiDiagram.handleDragMove(p.x, p.y, 0.016);
     } else if (dragTarget === 'rotate-camera') {
       const dx = clientX - lastPanX;
       const dy = clientY - lastPanY;
@@ -1351,6 +1395,9 @@ function handleInteractionEnd() {
     if (activeConfig.type === 'em') {
       renderSliders(activeConfig);
     }
+    if (activeConfig.type === 'emi') {
+      emiDiagram.handleDragEnd();
+    }
   }
 }
 
@@ -1480,6 +1527,15 @@ function applyConfig(config: PhysicsConfig) {
     graphModule.mode = 'oscilloscope-yt';
     selectGraphMode.value = 'oscilloscope-yt';
     graphTitle.innerText = 'Real-Time Graph: OSCILLOSCOPE TIME SERIES (Y-T)';
+  } else if (config.type === 'emi') {
+    emiDiagram.setConfig(config);
+    graphCard.classList.remove('hidden');
+    selectGraphMode.classList.add('hidden');
+    if (config.mode === 'rails') {
+      graphTitle.innerText = 'Real-Time Graph: INDUCED CURRENT & MECHANICAL VS JOULE POWER';
+    } else {
+      graphTitle.innerText = 'Real-Time Graph: MAGNETIC FLUX & INDUCED EMF';
+    }
   }
 
   // Generate controls UI
@@ -1520,6 +1576,8 @@ function updateTitles(config: PhysicsConfig) {
     } else {
       graphTitle.innerText = 'Real-Time Graph: CIRCUIT NODE VOLTAGES';
     }
+  } else if (config.type === 'emi') {
+    canvasTitle.innerText = `Faraday's & Lenz's Law: ${config.mode === 'rails' ? 'MOTIONAL EMF RAILS' : 'MOVING MAGNET & COIL'}`;
   }
 }
 
@@ -2240,6 +2298,118 @@ function renderSliders(config: PhysicsConfig) {
       promptDiv.innerText = 'Click a component (resistor, capacitor, inductor, voltage source) on the canvas to configure its parameters.';
       dynamicSliders.appendChild(promptDiv);
     }
+  } else if (config.type === 'emi') {
+    // Mode selector dropdown
+    const modeSelectWrapper = document.createElement('div');
+    modeSelectWrapper.className = 'slider-wrapper';
+    modeSelectWrapper.innerHTML = `<div class="slider-info"><span>Simulation Mode</span></div>`;
+    const modeSelect = document.createElement('select');
+    modeSelect.className = 'preset-select';
+    modeSelect.style.width = '100%';
+    modeSelect.innerHTML = `
+      <option value="rails" ${config.mode === 'rails' ? 'selected' : ''}>Motional EMF Rails</option>
+      <option value="solenoid" ${config.mode === 'solenoid' ? 'selected' : ''}>Moving Magnet & Coil</option>
+    `;
+    modeSelect.addEventListener('change', () => {
+      config.mode = modeSelect.value as 'rails' | 'solenoid';
+      emiDiagram.setConfig(config);
+      applyConfig(config);
+    });
+    modeSelectWrapper.appendChild(modeSelect);
+    dynamicSliders.appendChild(modeSelectWrapper);
+
+    if (config.mode === 'rails') {
+      addSlider('Applied Pulling Force (N)', 0.0, 2.0, 0.1, config.appliedForce, (v) => {
+        config.appliedForce = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Magnetic Field B (T)', -3.0, 3.0, 0.25, config.bField, (v) => {
+        config.bField = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Conductor Bar Mass (kg)', 0.05, 1.0, 0.05, config.barMass, (v) => {
+        config.barMass = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Circuit Resistance (Ω)', 0.2, 5.0, 0.1, config.resistance, (v) => {
+        config.resistance = v;
+        emiDiagram.setConfig(config);
+      });
+    } else {
+      // Toggle for spring vs drag
+      const springWrapper = document.createElement('div');
+      springWrapper.className = 'slider-wrapper';
+      springWrapper.style.display = 'flex';
+      springWrapper.style.flexDirection = 'row';
+      springWrapper.style.alignItems = 'center';
+      springWrapper.style.justifyContent = 'space-between';
+      springWrapper.innerHTML = `<span>Suspended Spring Mode</span>`;
+      const springCheck = document.createElement('input');
+      springCheck.type = 'checkbox';
+      springCheck.style.width = '20px';
+      springCheck.style.height = '20px';
+      springCheck.checked = config.springMode;
+      springCheck.addEventListener('change', () => {
+        config.springMode = springCheck.checked;
+        emiDiagram.setConfig(config);
+        applyConfig(config);
+      });
+      springWrapper.appendChild(springCheck);
+      dynamicSliders.appendChild(springWrapper);
+
+      // Toggle for EM damping
+      const dampingWrapper = document.createElement('div');
+      dampingWrapper.className = 'slider-wrapper';
+      dampingWrapper.style.display = 'flex';
+      dampingWrapper.style.flexDirection = 'row';
+      dampingWrapper.style.alignItems = 'center';
+      dampingWrapper.style.justifyContent = 'space-between';
+      dampingWrapper.innerHTML = `<span>Electromagnetic Damping</span>`;
+      const dampingCheck = document.createElement('input');
+      dampingCheck.type = 'checkbox';
+      dampingCheck.style.width = '20px';
+      dampingCheck.style.height = '20px';
+      dampingCheck.checked = config.enableEmDamping;
+      dampingCheck.addEventListener('change', () => {
+        config.enableEmDamping = dampingCheck.checked;
+        emiDiagram.setConfig(config);
+        applyConfig(config);
+      });
+      dampingWrapper.appendChild(dampingCheck);
+      dynamicSliders.appendChild(dampingWrapper);
+
+      addSlider('Spring Constant k (N/m)', 5, 40, 1, config.springK, (v) => {
+        config.springK = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Magnet Strength m', 0.5, 3.0, 0.1, config.magnetStrength, (v) => {
+        config.magnetStrength = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Solenoid Coil Turns N', 5, 50, 1, config.coilTurns, (v) => {
+        config.coilTurns = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Coil Radius R_c (m)', 0.4, 1.5, 0.05, config.solenoidRadius, (v) => {
+        config.solenoidRadius = v;
+        emiDiagram.setConfig(config);
+      });
+    }
+
+    // Add Reset button container
+    const actionBtnContainer = document.createElement('div');
+    actionBtnContainer.className = 'action-btn-container';
+    actionBtnContainer.style.marginTop = '12px';
+
+    const resetBtn = document.createElement('button');
+    resetBtn.className = 'btn btn-secondary';
+    resetBtn.style.width = '100%';
+    resetBtn.innerText = 'Reset Simulation';
+    resetBtn.addEventListener('click', () => {
+      resetSimulation();
+    });
+    actionBtnContainer.appendChild(resetBtn);
+    dynamicSliders.appendChild(actionBtnContainer);
   }
 }
 
@@ -2402,6 +2572,8 @@ function stepSimulation(dt: number) {
     thermoDiagram.step(dt);
   } else if (activeConfig.type === 'em') {
     emDiagram.step(dt);
+  } else if (activeConfig.type === 'emi') {
+    emiDiagram.step(dt);
   } else if (activeConfig.type === 'circuit') {
     const steps = Math.min(100, Math.ceil(dt / circuitEngine.maxTimeStep));
     for (let i = 0; i < steps; i++) {
@@ -2467,6 +2639,9 @@ function drawActiveSimulation() {
     drawCircuitTelemetry();
     circuitDiagram.draw(circuitEngine, circuitDiagram.selectedElementId, circuitDiagram.hoveredElementId, circuitDiagram.hoveredNode);
     graphModule.drawCircuit(circuitHistory, circuitDiagram.selectedElementId, selectPreset.value);
+  } else if (activeConfig.type === 'emi') {
+    emiDiagram.draw();
+    graphModule.drawEmi(emiDiagram.history, activeConfig.mode);
   }
 }
 

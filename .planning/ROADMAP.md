@@ -8,6 +8,7 @@
 - ✅ **v4.0 Fluids, Gravity & Thermodynamics** — Phase 5 (Shipped 2026-06-08)
 - ✅ **v5.0 Electromagnetism & Circuits** — Phases 6-10 (Shipped 2026-06-11)
 - ✅ **v6.0 3D Fields & Projections** — Phases 11-12 (Shipped 2026-06-12)
+- 🚀 **v7.0 Electromagnetic Induction & Advanced AC** — Phases 13-14 (Active)
 
 ## Past Milestones (Archived)
 
@@ -62,6 +63,32 @@
 
 </details>
 
+---
+
+## 🚀 v7.0 Electromagnetic Induction & Advanced AC (Active)
+
+**Milestone Goal:** Build interactive, visually rich simulators demonstrating electromagnetic induction principles (Faraday's & Lenz's laws, motional EMF, sliding conductor on rails, magnet-solenoid interaction) and Alternating Currents (AC generator dynamics with live rotating phasor diagrams, mutual induction/transformer models).
+
+### Phase 13: Faraday's & Lenz's Law Lab (Motional & Induced EMF)
+
+**Goal**: Implement the sliding rail motional EMF laboratory and the moving magnet-solenoid induction simulator.
+**Depends on**: Phase 12
+**Requirements**: EMI-01, EMI-02
+**Success Criteria**:
+1. Conductor bar sliding on rails under uniform B-field generates electrical voltage/current, visualizes magnetic braking force vectors, and plots input/output power telemetry.
+2. A draggable magnet approaching/leaving a coil induces current direction, displays magnetic field lines, and highlights opposing pole behavior (Lenz's Law).
+
+### Phase 14: AC Generator & Mutual Induction (Transformers)
+
+**Goal**: Build the rotating coil AC generator with phasor telemetry plots and the primary-secondary transformer iron core simulator.
+**Depends on**: Phase 13
+**Requirements**: EMI-03, EMI-04, EMI-05
+**Success Criteria**:
+1. Rotating loop in uniform B-field produces AC sine wave plots linked with a real-time rotating phasor diagram.
+2. The transformer model accurately steps AC voltage/current up or down based on turns ratio controls, with magnetic flux lines traversing the iron core.
+
+---
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -78,3 +105,8 @@
 | 10. Oscilloscope | v5.0 | 2/2 | Complete | 2026-06-11 |
 | 11. 3D Viewport & Charges | v6.0 | 2/2 | Complete | 2026-06-12 |
 | 12. 3D Lorentz & Potentials | v6.0 | 2/2 | Complete | 2026-06-12 |
+| 13. Motional & Induced EMF | v7.0 | 1/1 | Complete | 2026-06-12 |
+| 14. AC Gen & Transformers | v7.0 | 0/2 | Pending | — |
+
+---
+*Roadmap defined: 2026-06-12 after Phase 12 completion*
