@@ -1,4 +1,4 @@
-export type DiagramType = 'fbd' | 'vector' | 'shm' | 'wave' | 'mechanics' | 'fluids' | 'gravity' | 'thermo' | 'em' | 'circuit' | 'emi';
+export type DiagramType = 'fbd' | 'vector' | 'shm' | 'wave' | 'mechanics' | 'fluids' | 'gravity' | 'thermo' | 'em' | 'circuit' | 'emi' | 'semiconductor';
 
 export interface BaseConfig {
   type: DiagramType;
@@ -276,7 +276,19 @@ export interface EmiConfig extends BaseConfig {
   secondaryTurns: number;
 }
 
-export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig | EmiConfig;
+// ------------------ SEMICONDUCTORS (PN JUNCTION & RECTIFIERS) ------------------
+export interface SemiConfig extends BaseConfig {
+  type: 'semiconductor';
+  mode: 'diode' | 'half-wave' | 'full-wave';
+  biasVoltage: number; // For diode mode: -15V to 5V
+  dopingLevel: number; // e.g. 1 to 10
+  acFrequency: number; // For rectifiers: 10 to 200 Hz
+  loadResistance: number; // For rectifiers: 100 to 10000 ohms
+  filterCapacitance: number; // For rectifiers: 0 to 1000 microfarads
+  showGrid: boolean;
+}
+
+export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig | EmiConfig | SemiConfig;
 
 
 
