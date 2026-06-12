@@ -323,19 +323,20 @@ export class SemiDiagram {
     if (vRect < 0) vRect = 0;
 
     const drop = isFullWave ? 2 * diodeThreshold : diodeThreshold;
-    const isConducting = vRect > this.vOut + drop;
+    
+    // Calculate what vOut would decay to during this step if the diode did not conduct
+    const tau = R * C;
+    const vOutDecayed = tau > 0 ? this.vOut * Math.exp(-dt / tau) : 0;
+    
+    // Diode conducts if source voltage exceeds the decayed capacitor voltage
+    const isConducting = (vRect - drop) > vOutDecayed;
 
     if (isConducting) {
       // Direct charging phase
       this.vOut = vRect - drop;
     } else {
       // Exponential discharge phase
-      const tau = R * C;
-      if (tau > 0) {
-        this.vOut *= Math.exp(-dt / tau);
-      } else {
-        this.vOut = 0;
-      }
+      this.vOut = vOutDecayed;
     }
     
     if (this.vOut < 0.0) this.vOut = 0.0;
