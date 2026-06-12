@@ -1,16 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v6.0
-milestone_name: 3D Fields & Projections
-status: Milestone completed
-stopped_at: Milestone v6.0 completed
-last_updated: "2026-06-12T02:12:00.000Z"
-last_activity: 2026-06-12 -- Phase 12 completed
+milestone: v1.0
+milestone_name: milestone
+status: Awaiting next milestone
+stopped_at: Phase 12 planned
+last_updated: "2026-06-12T07:23:48.063Z"
+last_activity: 2026-06-12 — Milestone v6.0 completed and archived
 progress:
   total_phases: 2
   completed_phases: 2
   total_plans: 4
-  completed_plans: 4
+  completed_plans: 6
   percent: 100
 ---
 
@@ -25,12 +25,10 @@ See: .planning/PROJECT.md (updated 2026-06-10)
 
 ## Current Position
 
-Phase: 12 (three-d-lorentz-deflection-gun-potential-plane-slices) — COMPLETE
-Plan: Complete
-Status: Milestone completed
-Last activity: 2026-06-12 -- Phase 12 completed
-
-Progress: [██████████] 100%
+Phase: Milestone v6.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-06-12 — Milestone v6.0 completed and archived
 
 ## Performance Metrics
 
@@ -80,3 +78,7 @@ Resume file: .planning/phases/12-3d-lorentz-deflection-gun-potential-plane-slice
 | Phase 6 P2 | 12min | 3 tasks | 1 files |
 | Phase 8 P1 | 15min | 2 tasks | 9 files |
 | Phase 8 P2 | 18min | 2 tasks | 6 files |
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
