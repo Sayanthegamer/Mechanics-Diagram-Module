@@ -34,8 +34,17 @@ To deliver mathematically, physically, and geometrically accurate visual simulat
 - ✓ EMI-04 (Phasor Telemetry Plotter): Synchronized phasor diagram rotating vector and sine wave plotter. — v7.0
 - ✓ EMI-05 (Transformer Core Model): Primary ($N_p$) and secondary ($N_s$) coils on iron core calculating AC steps. — v7.0
 
-### Active
-*(none — ready for next milestone requirements planning)*
+### Current Milestone: v8.0 Semiconductor Electronics & Logic Gates
+
+**Goal:** Build interactive simulations for semiconductor electronics, p-n junction devices, BJTs, and logic gates.
+
+**Target features:**
+- **SE-01 (PN Junction Diode):** Forward & Reverse bias I-V characteristics. — v8.0
+- **SE-02 (AC Rectifiers):** Half-wave & Full-wave rectifier circuit animations with live waveforms. — v8.0
+- **SE-03 (Zener Regulator):** Voltage regulation simulation under varying loads. — v8.0
+- **SE-04 (Optoelectronics):** LED (photon recombination) and Solar Cell (electron-hole generation). — v8.0
+- **SE-05 (Junction Transistor):** BJT Common Emitter input/output characteristics. — v8.0
+- **SE-06 (Logic Gates Sandbox):** Interactive OR, AND, NOT, NAND, NOR, XOR gates with live truth tables and timing diagrams. — v8.0
 
 ## Out of Scope
 - AI explanations, tutors, or interactive chatbots inside the web UI — to keep client load minimal.
@@ -43,7 +52,7 @@ To deliver mathematically, physically, and geometrically accurate visual simulat
 - Server-side database, user logins, and cloud-saved custom layouts — offline-first static page.
 
 ## Context
-The project is built as a highly responsive single-page web app. It provides student/educator interactive controls via sidebars, dynamic code editor config overrides, and dual canvases. Milestone v7.0 (Electromagnetic Induction & Advanced AC) has been successfully shipped.
+The project is built as a highly responsive single-page web app. It provides student/educator interactive controls via sidebars, dynamic code editor config overrides, and dual canvases. Milestone v8.0 (Semiconductor Electronics & Logic Gates) is the current active focus.
 
 ## Constraints
 - **Tech Stack**: Vanilla TypeScript + Vite + Vanilla CSS. No frontend UI frameworks (React, Vue, Svelte) and no TailwindCSS to maintain complete dependency-free control.
@@ -59,7 +68,21 @@ The project is built as a highly responsive single-page web app. It provides stu
 | Standardized degrees to radians | Uniformly handling angle parameters in degrees in the config and converting internally via `Math.PI / 180` simplifies JSON configuration | ✓ Good |
 
 ## Evolution
+
 This document evolves at phase transitions and milestone boundaries.
 
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
 ---
-*Last updated: 2026-06-12 after v7.0 milestone closeout*
+*Last updated: 2026-06-12 after v8.0 milestone initialization*
