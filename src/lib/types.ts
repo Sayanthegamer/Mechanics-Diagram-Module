@@ -210,6 +210,7 @@ export interface EmCharge {
   id: string;
   x: number;
   y: number;
+  z: number;
   q: number; // charge in nC
 }
 

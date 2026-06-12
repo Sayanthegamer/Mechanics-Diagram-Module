@@ -12,6 +12,47 @@ export class EmDiagram {
   public history: EnergyStatePoint[] = [];
   public t: number = 0;
 
+  // Camera control fields
+  public cameraPitch: number = -20;
+  public cameraYaw: number = 45;
+  public cameraDistance: number = 15;
+
+  /**
+   * Projects a 3D physics coordinate (x, y, z) into 2D canvas coordinates
+   */
+  public project(x: number, y: number, z: number): { x: number; y: number; zRot: number; scale3d: number } {
+    const yawRad = (this.cameraYaw * Math.PI) / 180;
+    const pitchRad = (this.cameraPitch * Math.PI) / 180;
+
+    // 1. Rotate around Y axis (Yaw)
+    const x1 = x * Math.cos(yawRad) - z * Math.sin(yawRad);
+    const z1 = x * Math.sin(yawRad) + z * Math.cos(yawRad);
+    const y1 = y;
+
+    // 2. Rotate around X axis (Pitch)
+    const xRot = x1;
+    const yRot = y1 * Math.cos(pitchRad) - z1 * Math.sin(pitchRad);
+    const zRot = y1 * Math.sin(pitchRad) + z1 * Math.cos(pitchRad);
+
+    // 3. Perspective Division (D_cam = cameraDistance)
+    // Clamp depth to avoid division by zero/negative scale
+    const denominator = Math.max(0.1, this.cameraDistance + zRot);
+    const scale3d = this.cameraDistance / denominator;
+
+    const xProj = xRot * scale3d;
+    const yProj = yRot * scale3d;
+
+    // 4. Map to Screen Coordinates (center-relative)
+    const screenPos = this.pc.toScreen(xProj, yProj);
+
+    return {
+      x: screenPos.x,
+      y: screenPos.y,
+      zRot,
+      scale3d
+    };
+  }
+
   // Constants
   private readonly ke: number = 10.0; // Coulomb's constant
   private readonly epsilonSq: number = 0.04; // Softening factor (eps = 0.2)
