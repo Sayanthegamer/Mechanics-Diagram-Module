@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v6.0
 milestone_name: 3D Fields & Projections
 status: Ready for Phase 12 /gsd-discuss-phase
-stopped_at: Phase 12 UI-SPEC approved
-last_updated: "2026-06-12T01:59:30.892Z"
+stopped_at: Phase 12 planned
+last_updated: "2026-06-12T02:02:37.115Z"
 last_activity: 2026-06-12 -- Phase 11 completed
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 2
+  total_plans: 4
   completed_plans: 1
   percent: 0
 ---
@@ -68,9 +68,9 @@ Recent decisions logged in Key Decisions table in PROJECT.md:
 
 ## Session Continuity
 
-Last session: 2026-06-12T01:59:30.870Z
-Stopped at: Phase 12 UI-SPEC approved
-Resume file: .planning/phases/12-3d-lorentz-deflection-gun-potential-plane-slices/12-UI-SPEC.md
+Last session: 2026-06-12T02:02:37.094Z
+Stopped at: Phase 12 planned
+Resume file: .planning/phases/12-3d-lorentz-deflection-gun-potential-plane-slices/12-01-PLAN.md
 
 ## Performance Metrics
 
