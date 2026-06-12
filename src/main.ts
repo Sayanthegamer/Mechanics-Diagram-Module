@@ -11,6 +11,7 @@ import { GravityDiagram } from './lib/diagrams/GravityDiagram';
 import { ThermoDiagram } from './lib/diagrams/ThermoDiagram';
 import { EmDiagram } from './lib/diagrams/EmDiagram';
 import { EmiDiagram } from './lib/diagrams/EmiDiagram';
+import { SemiDiagram } from './lib/diagrams/SemiDiagram';
 import { GraphModule } from './lib/diagrams/GraphModule';
 import type { GraphMode } from './lib/diagrams/GraphModule';
 import { Circuit } from './lib/diagrams/circuit/circuit';
@@ -716,6 +717,36 @@ const PRESETS: Record<string, PhysicsConfig> = {
     couplingEfficiency: 0.8,
     primaryTurns: 10,
     secondaryTurns: 20
+  },
+  'semi-diode': {
+    type: 'semiconductor',
+    mode: 'diode',
+    biasVoltage: 0.0,
+    dopingLevel: 5,
+    acFrequency: 50,
+    loadResistance: 1000,
+    filterCapacitance: 100,
+    showGrid: true
+  },
+  'semi-half-wave': {
+    type: 'semiconductor',
+    mode: 'half-wave',
+    biasVoltage: 0.0,
+    dopingLevel: 5,
+    acFrequency: 50,
+    loadResistance: 1000,
+    filterCapacitance: 100,
+    showGrid: true
+  },
+  'semi-full-wave': {
+    type: 'semiconductor',
+    mode: 'full-wave',
+    biasVoltage: 0.0,
+    dopingLevel: 5,
+    acFrequency: 50,
+    loadResistance: 1000,
+    filterCapacitance: 100,
+    showGrid: true
   }
 };
 
@@ -744,6 +775,7 @@ let gravityDiagram: GravityDiagram;
 let thermoDiagram: ThermoDiagram;
 let emDiagram: EmDiagram;
 let emiDiagram: EmiDiagram;
+let semiDiagram: SemiDiagram;
 let selectedChargeId: string | null = null;
 let circuitEngine: Circuit;
 let circuitDiagram: CircuitDiagram;
@@ -801,6 +833,7 @@ function init() {
   thermoDiagram = new ThermoDiagram(pc);
   emDiagram = new EmDiagram(pc);
   emiDiagram = new EmiDiagram(pc);
+  semiDiagram = new SemiDiagram(pc);
   circuitEngine = new Circuit();
   circuitDiagram = new CircuitDiagram(pc);
   circuitDiagram.setCircuit(circuitEngine);
@@ -917,6 +950,15 @@ function handleInteractionStart(clientX: number, clientY: number) {
     if (handled) {
       isDragging = true;
       dragTarget = 'emi';
+      return;
+    }
+  }
+
+  if (activeConfig.type === 'semiconductor') {
+    const handled = semiDiagram.handleDragStart(p.x, p.y);
+    if (handled) {
+      isDragging = true;
+      dragTarget = 'semiconductor';
       return;
     }
   }
@@ -1190,6 +1232,16 @@ function handleInteractionMove(clientX: number, clientY: number) {
       lastPanY = clientY;
     } else if (dragTarget === 'emi') {
       emiDiagram.handleDragMove(p.x, p.y, 0.016);
+    } else if (dragTarget === 'semiconductor') {
+      semiDiagram.handleDragMove(p.x, p.y);
+      const biasSlider = document.getElementById('slider-biasvoltagev') as HTMLInputElement;
+      if (biasSlider) {
+        biasSlider.value = semiDiagram.getBiasVoltage().toString();
+        const valueSpan = biasSlider.previousElementSibling?.querySelector('.value');
+        if (valueSpan) {
+          valueSpan.textContent = semiDiagram.getBiasVoltage().toFixed(2);
+        }
+      }
     } else if (dragTarget === 'rotate-camera') {
       const dx = clientX - lastPanX;
       const dy = clientY - lastPanY;
@@ -1448,6 +1500,9 @@ function handleInteractionEnd() {
     if (activeConfig.type === 'emi') {
       emiDiagram.handleDragEnd();
     }
+    if (activeConfig.type === 'semiconductor') {
+      semiDiagram.handleDragEnd();
+    }
   }
 }
 
@@ -1590,6 +1645,17 @@ function applyConfig(config: PhysicsConfig) {
     } else if (config.mode === 'transformer') {
       graphTitle.innerText = 'Real-Time Graph: ROTATING PHASOR & MUTUAL INDUCTION TELEMETRY';
     }
+  } else if (config.type === 'semiconductor') {
+    semiDiagram.setConfig(config);
+    graphCard.classList.remove('hidden');
+    selectGraphMode.classList.add('hidden');
+    if (config.mode === 'diode') {
+      graphModule.mode = 'diode-iv';
+      graphTitle.innerText = 'Real-Time Graph: DIODE I-V CHARACTERISTIC';
+    } else {
+      graphModule.mode = 'oscilloscope-yt';
+      graphTitle.innerText = 'Real-Time Graph: DOUBLE-CHANNEL OSCILLOSCOPE (Y-T)';
+    }
   }
 
   // Generate controls UI
@@ -1635,6 +1701,17 @@ function updateTitles(config: PhysicsConfig) {
     } else if (config.mode === 'transformer') {
       canvasTitle.innerText = "Mutual Induction: DUAL COIL TRANSFORMER";
     }
+  } else if (config.type === 'semiconductor') {
+    if (config.mode === 'diode') {
+      canvasTitle.innerText = "PN Junction Diode: Carrier Bias Lab";
+      graphTitle.innerText = "Real-Time Graph: DIODE I-V CHARACTERISTIC";
+    } else if (config.mode === 'half-wave') {
+      canvasTitle.innerText = "AC Rectifier: HALF-WAVE RECTIFIER CIRCUIT";
+      graphTitle.innerText = "Real-Time Graph: DOUBLE-CHANNEL OSCILLOSCOPE (Y-T)";
+    } else if (config.mode === 'full-wave') {
+      canvasTitle.innerText = "AC Rectifier: FULL-WAVE BRIDGE RECTIFIER CIRCUIT";
+      graphTitle.innerText = "Real-Time Graph: DOUBLE-CHANNEL OSCILLOSCOPE (Y-T)";
+    }
   }
 }
 
@@ -1659,6 +1736,7 @@ function renderSliders(config: PhysicsConfig) {
 
     const input = document.createElement('input');
     input.type = 'range';
+    input.id = 'slider-' + labelName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
     input.min = min.toString();
     input.max = max.toString();
     input.step = step.toString();
@@ -2497,6 +2575,45 @@ function renderSliders(config: PhysicsConfig) {
     });
     actionBtnContainer.appendChild(resetBtn);
     dynamicSliders.appendChild(actionBtnContainer);
+  } else if (config.type === 'semiconductor') {
+    if (config.mode === 'diode') {
+      addSlider('Bias Voltage (V)', -15.0, 5.0, 0.1, config.biasVoltage, (v) => {
+        config.biasVoltage = v;
+        semiDiagram.setConfig(config);
+      });
+      addSlider('Doping Level', 1, 10, 1, config.dopingLevel, (v) => {
+        config.dopingLevel = v;
+        semiDiagram.setConfig(config);
+      });
+    } else {
+      addSlider('AC Frequency (Hz)', 10, 200, 5, config.acFrequency, (v) => {
+        config.acFrequency = v;
+        semiDiagram.setConfig(config);
+      });
+      addSlider('Load Resistance (Ω)', 100, 10000, 100, config.loadResistance, (v) => {
+        config.loadResistance = v;
+        semiDiagram.setConfig(config);
+      });
+      addSlider('Filter Capacitance (μF)', 0, 1000, 10, config.filterCapacitance, (v) => {
+        config.filterCapacitance = v;
+        semiDiagram.setConfig(config);
+      });
+    }
+
+    // Add Reset button container
+    const actionBtnContainer = document.createElement('div');
+    actionBtnContainer.className = 'action-btn-container';
+    actionBtnContainer.style.marginTop = '12px';
+
+    const resetBtn = document.createElement('button');
+    resetBtn.className = 'btn btn-secondary';
+    resetBtn.style.width = '100%';
+    resetBtn.innerText = 'Reset Simulation';
+    resetBtn.addEventListener('click', () => {
+      resetSimulation();
+    });
+    actionBtnContainer.appendChild(resetBtn);
+    dynamicSliders.appendChild(actionBtnContainer);
   }
 }
 
@@ -2554,6 +2671,8 @@ function resetSimulation() {
     circuitEngine.reset();
     circuitHistory = [];
     lastCircuitSwitchToggleTime = 0;
+  } else if (activeConfig.type === 'semiconductor') {
+    semiDiagram.resetState();
   }
   drawActiveSimulation();
 }
@@ -2581,6 +2700,8 @@ function handleGraphModeChange() {
     }
   } else if (activeConfig.type === 'circuit') {
     graphModule.drawCircuit(circuitHistory, circuitDiagram.selectedElementId, selectPreset.value);
+  } else if (activeConfig.type === 'semiconductor') {
+    graphModule.drawSemi(semiDiagram.history, activeConfig.mode, semiDiagram.getBiasVoltage());
   }
 }
 
@@ -2667,6 +2788,8 @@ function stepSimulation(dt: number) {
     emDiagram.step(dt);
   } else if (activeConfig.type === 'emi') {
     emiDiagram.step(dt);
+  } else if (activeConfig.type === 'semiconductor') {
+    semiDiagram.step(dt * simSpeed);
   } else if (activeConfig.type === 'circuit') {
     const steps = Math.min(100, Math.ceil(dt / circuitEngine.maxTimeStep));
     for (let i = 0; i < steps; i++) {
@@ -2735,6 +2858,9 @@ function drawActiveSimulation() {
   } else if (activeConfig.type === 'emi') {
     emiDiagram.draw();
     graphModule.drawEmi(emiDiagram.history, activeConfig.mode);
+  } else if (activeConfig.type === 'semiconductor') {
+    semiDiagram.draw();
+    graphModule.drawSemi(semiDiagram.history, activeConfig.mode, semiDiagram.getBiasVoltage());
   }
 }
 
