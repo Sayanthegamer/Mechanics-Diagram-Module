@@ -254,7 +254,7 @@ export interface CircuitConfig extends BaseConfig {
 // ------------------ ELECTROMAGNETIC INDUCTION (EMI) ------------------
 export interface EmiConfig extends BaseConfig {
   type: 'emi';
-  mode: 'rails' | 'solenoid';
+  mode: 'rails' | 'solenoid' | 'generator' | 'transformer';
   // Rails parameters
   barMass: number; // kg
   barLength: number; // m
@@ -268,6 +268,12 @@ export interface EmiConfig extends BaseConfig {
   solenoidRadius: number; // m
   enableEmDamping: boolean;
   springMode: boolean;
+  // Generator & Transformer parameters
+  generatorSpeed: number; // rad/s or Hz ? UI says speed
+  acFrequency: number; // Hz
+  couplingEfficiency: number; // 0.0 to 1.0
+  primaryTurns: number;
+  secondaryTurns: number;
 }
 
 export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig | EmiConfig;

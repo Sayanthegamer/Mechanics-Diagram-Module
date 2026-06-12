@@ -249,8 +249,12 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-runnable-track {
   width: 100%;
   height: 5px;
-  background: var(--border-color);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 4px;
+}
+
+.light-theme input[type="range"]::-webkit-slider-runnable-track {
+  background: rgba(0, 0, 0, 0.12);
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -267,6 +271,41 @@ input[type="range"]::-webkit-slider-thumb {
 
 input[type="range"]::-webkit-slider-thumb:hover {
   transform: scale(1.2);
+}
+
+/* Premium Checkbox Styling */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  margin: 0;
+  transition: var(--transition-fast);
+}
+
+input[type="checkbox"]:hover {
+  border-color: var(--accent-light);
+  box-shadow: 0 0 4px var(--accent-glow);
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: 8px;
+  height: 5px;
+  border-left: 2px solid white;
+  border-bottom: 2px solid white;
+  transform: rotate(-45deg) translate(0.5px, -1px);
 }
 
 /* Layout Grid */

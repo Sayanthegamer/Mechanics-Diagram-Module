@@ -650,7 +650,12 @@ const PRESETS: Record<string, PhysicsConfig> = {
     coilTurns: 20,
     solenoidRadius: 0.8,
     enableEmDamping: false,
-    springMode: false
+    springMode: false,
+    generatorSpeed: 10,
+    acFrequency: 2,
+    couplingEfficiency: 1,
+    primaryTurns: 20,
+    secondaryTurns: 20
   },
   'emi-solenoid': {
     type: 'emi',
@@ -665,7 +670,52 @@ const PRESETS: Record<string, PhysicsConfig> = {
     coilTurns: 20,
     solenoidRadius: 0.8,
     enableEmDamping: false,
-    springMode: true
+    springMode: true,
+    generatorSpeed: 10,
+    acFrequency: 2,
+    couplingEfficiency: 1,
+    primaryTurns: 20,
+    secondaryTurns: 20
+  },
+  'emi-generator': {
+    type: 'emi',
+    mode: 'generator',
+    barMass: 0.1,
+    barLength: 4.0,
+    resistance: 1.0,
+    bField: 1.5,
+    appliedForce: 0.5,
+    springK: 15,
+    magnetStrength: 1.2,
+    coilTurns: 20,
+    solenoidRadius: 0.8,
+    enableEmDamping: false,
+    springMode: false,
+    generatorSpeed: 5,
+    acFrequency: 2,
+    couplingEfficiency: 1.0,
+    primaryTurns: 20,
+    secondaryTurns: 20
+  },
+  'emi-transformer': {
+    type: 'emi',
+    mode: 'transformer',
+    barMass: 0.1,
+    barLength: 4.0,
+    resistance: 1.0,
+    bField: 1.5,
+    appliedForce: 0.5,
+    springK: 15,
+    magnetStrength: 1.2,
+    coilTurns: 20,
+    solenoidRadius: 0.8,
+    enableEmDamping: false,
+    springMode: false,
+    generatorSpeed: 5,
+    acFrequency: 1.0,
+    couplingEfficiency: 0.8,
+    primaryTurns: 10,
+    secondaryTurns: 20
   }
 };
 
@@ -1533,8 +1583,12 @@ function applyConfig(config: PhysicsConfig) {
     selectGraphMode.classList.add('hidden');
     if (config.mode === 'rails') {
       graphTitle.innerText = 'Real-Time Graph: INDUCED CURRENT & MECHANICAL VS JOULE POWER';
-    } else {
+    } else if (config.mode === 'solenoid') {
       graphTitle.innerText = 'Real-Time Graph: MAGNETIC FLUX & INDUCED EMF';
+    } else if (config.mode === 'generator') {
+      graphTitle.innerText = 'Real-Time Graph: ROTATING PHASOR & GENERATOR TELEMETRY';
+    } else if (config.mode === 'transformer') {
+      graphTitle.innerText = 'Real-Time Graph: ROTATING PHASOR & MUTUAL INDUCTION TELEMETRY';
     }
   }
 
@@ -1550,7 +1604,6 @@ function updateTitles(config: PhysicsConfig) {
     canvasTitle.innerText = `Vector Math Visualizer: ${config.operation.toUpperCase()}`;
   } else if (config.type === 'shm') {
     canvasTitle.innerText = `Simple Harmonic Motion: ${config.systemType.replace(/-/g, ' ').toUpperCase()}`;
-    graphTitle.innerText = `Real-Time Graph: ${graphModule.mode.replace(/-/g, ' ').toUpperCase()}`;
   } else if (config.type === 'wave') {
     canvasTitle.innerText = `Wave Dynamics Simulator: ${config.waveType.toUpperCase()}`;
   } else if (config.type === 'mechanics') {
@@ -1561,12 +1614,8 @@ function updateTitles(config: PhysicsConfig) {
     canvasTitle.innerText = `Gravitation & Orbital Mechanics: ${config.mode.toUpperCase()}`;
   } else if (config.type === 'thermo') {
     canvasTitle.innerText = `Thermodynamics & Kinetic Theory: ${config.mode.replace(/-/g, ' ').toUpperCase()}`;
-    if (config.mode === 'piston-engine') {
-      graphTitle.innerText = `Real-Time Graph: ${graphModule.mode === 'pv-diagram' ? 'PRESSURE-VOLUME (P-V) DIAGRAM' : 'TEMPERATURE-ENTROPY (T-S) DIAGRAM'}`;
-    }
   } else if (config.type === 'em') {
     canvasTitle.innerText = 'Lorentz Force & Magnetic Deflections';
-    graphTitle.innerText = `Real-Time Graph: ${graphModule.mode.replace(/-/g, ' ').toUpperCase()}`;
   } else if (config.type === 'circuit') {
     canvasTitle.innerText = 'Circuits Engine: Transient Solver';
     if (graphModule.mode === 'oscilloscope-yt') {
@@ -1577,7 +1626,15 @@ function updateTitles(config: PhysicsConfig) {
       graphTitle.innerText = 'Real-Time Graph: CIRCUIT NODE VOLTAGES';
     }
   } else if (config.type === 'emi') {
-    canvasTitle.innerText = `Faraday's & Lenz's Law: ${config.mode === 'rails' ? 'MOTIONAL EMF RAILS' : 'MOVING MAGNET & COIL'}`;
+    if (config.mode === 'rails') {
+      canvasTitle.innerText = "Faraday's & Lenz's Law: MOTIONAL EMF RAILS";
+    } else if (config.mode === 'solenoid') {
+      canvasTitle.innerText = "Faraday's & Lenz's Law: MOVING MAGNET & COIL";
+    } else if (config.mode === 'generator') {
+      canvasTitle.innerText = "AC Generator: ROTATING COIL IN MAGNETIC FIELD";
+    } else if (config.mode === 'transformer') {
+      canvasTitle.innerText = "Mutual Induction: DUAL COIL TRANSFORMER";
+    }
   }
 }
 
@@ -2304,14 +2361,16 @@ function renderSliders(config: PhysicsConfig) {
     modeSelectWrapper.className = 'slider-wrapper';
     modeSelectWrapper.innerHTML = `<div class="slider-info"><span>Simulation Mode</span></div>`;
     const modeSelect = document.createElement('select');
-    modeSelect.className = 'preset-select';
+    modeSelect.className = 'select-input';
     modeSelect.style.width = '100%';
     modeSelect.innerHTML = `
       <option value="rails" ${config.mode === 'rails' ? 'selected' : ''}>Motional EMF Rails</option>
       <option value="solenoid" ${config.mode === 'solenoid' ? 'selected' : ''}>Moving Magnet & Coil</option>
+      <option value="generator" ${config.mode === 'generator' ? 'selected' : ''}>AC Generator</option>
+      <option value="transformer" ${config.mode === 'transformer' ? 'selected' : ''}>Transformer</option>
     `;
     modeSelect.addEventListener('change', () => {
-      config.mode = modeSelect.value as 'rails' | 'solenoid';
+      config.mode = modeSelect.value as 'rails' | 'solenoid' | 'generator' | 'transformer';
       emiDiagram.setConfig(config);
       applyConfig(config);
     });
@@ -2335,7 +2394,7 @@ function renderSliders(config: PhysicsConfig) {
         config.resistance = v;
         emiDiagram.setConfig(config);
       });
-    } else {
+    } else if (config.mode === 'solenoid') {
       // Toggle for spring vs drag
       const springWrapper = document.createElement('div');
       springWrapper.className = 'slider-wrapper';
@@ -2343,11 +2402,10 @@ function renderSliders(config: PhysicsConfig) {
       springWrapper.style.flexDirection = 'row';
       springWrapper.style.alignItems = 'center';
       springWrapper.style.justifyContent = 'space-between';
-      springWrapper.innerHTML = `<span>Suspended Spring Mode</span>`;
+      springWrapper.style.padding = '4px 0';
+      springWrapper.innerHTML = `<span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">Suspended Spring Mode</span>`;
       const springCheck = document.createElement('input');
       springCheck.type = 'checkbox';
-      springCheck.style.width = '20px';
-      springCheck.style.height = '20px';
       springCheck.checked = config.springMode;
       springCheck.addEventListener('change', () => {
         config.springMode = springCheck.checked;
@@ -2364,11 +2422,10 @@ function renderSliders(config: PhysicsConfig) {
       dampingWrapper.style.flexDirection = 'row';
       dampingWrapper.style.alignItems = 'center';
       dampingWrapper.style.justifyContent = 'space-between';
-      dampingWrapper.innerHTML = `<span>Electromagnetic Damping</span>`;
+      dampingWrapper.style.padding = '4px 0';
+      dampingWrapper.innerHTML = `<span style="font-size: 11px; color: var(--text-muted); font-weight: 500;">Electromagnetic Damping</span>`;
       const dampingCheck = document.createElement('input');
       dampingCheck.type = 'checkbox';
-      dampingCheck.style.width = '20px';
-      dampingCheck.style.height = '20px';
       dampingCheck.checked = config.enableEmDamping;
       dampingCheck.addEventListener('change', () => {
         config.enableEmDamping = dampingCheck.checked;
@@ -2390,8 +2447,38 @@ function renderSliders(config: PhysicsConfig) {
         config.coilTurns = v;
         emiDiagram.setConfig(config);
       });
-      addSlider('Coil Radius R_c (m)', 0.4, 1.5, 0.05, config.solenoidRadius, (v) => {
+      addSlider('Solenoid Radius (m)', 0.2, 1.5, 0.1, config.solenoidRadius, (v) => {
         config.solenoidRadius = v;
+        emiDiagram.setConfig(config);
+      });
+    } else if (config.mode === 'generator') {
+      addSlider('Rotation Speed ω (rad/s)', 1.0, 20.0, 0.5, config.generatorSpeed, (v) => {
+        config.generatorSpeed = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Magnetic Field B (T)', 0.1, 5.0, 0.1, config.bField, (v) => {
+        config.bField = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Coil Turns N', 5, 100, 5, config.coilTurns, (v) => {
+        config.coilTurns = v;
+        emiDiagram.setConfig(config);
+      });
+    } else if (config.mode === 'transformer') {
+      addSlider('AC Frequency f (Hz)', 0.5, 5.0, 0.1, config.acFrequency, (v) => {
+        config.acFrequency = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Primary Turns N_p', 5, 100, 5, config.primaryTurns, (v) => {
+        config.primaryTurns = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Secondary Turns N_s', 5, 200, 5, config.secondaryTurns, (v) => {
+        config.secondaryTurns = v;
+        emiDiagram.setConfig(config);
+      });
+      addSlider('Coupling Efficiency η', 0.0, 1.0, 0.05, config.couplingEfficiency, (v) => {
+        config.couplingEfficiency = v;
         emiDiagram.setConfig(config);
       });
     }
@@ -2461,6 +2548,12 @@ function resetSimulation() {
     thermoDiagram.resetState();
   } else if (activeConfig.type === 'em') {
     emDiagram.resetState();
+  } else if (activeConfig.type === 'emi') {
+    emiDiagram.resetState();
+  } else if (activeConfig.type === 'circuit') {
+    circuitEngine.reset();
+    circuitHistory = [];
+    lastCircuitSwitchToggleTime = 0;
   }
   drawActiveSimulation();
 }
