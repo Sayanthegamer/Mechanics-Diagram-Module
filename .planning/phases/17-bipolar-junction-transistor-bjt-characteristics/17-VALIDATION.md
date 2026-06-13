@@ -1,8 +1,8 @@
 ---
 phase: 17
 slug: bipolar-junction-transistor-bjt-characteristics
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-06-13
 ---
@@ -38,10 +38,9 @@ created: 2026-06-13
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 17-01-01 | 01 | 1 | SE-05 | — | Input validation on sliders | manual | — | ❌ W0 | ⬜ pending |
-| 17-01-02 | 01 | 1 | SE-05 | — | NPN/PNP visual and carrier logic | manual | — | ❌ W0 | ⬜ pending |
-| 17-01-03 | 01 | 2 | SE-05 | — | Lab/Schematic views toggle | manual | — | ❌ W0 | ⬜ pending |
-| 17-01-04 | 01 | 2 | SE-05 | — | Input/Output characteristics plots | manual | — | ❌ W0 | ⬜ pending |
+| 17-01-01 | 01 | 1 | SE-05 | T-17-01 | Clamp slider delta time and range boundaries | manual | `npm run verify` | ❌ W0 | ⬜ pending |
+| 17-01-02 | 01 | 1 | SE-05 | — | Carrier updates, region division, NPN/PNP configuration logic | manual | `npm run verify` | ❌ W0 | ⬜ pending |
+| 17-01-03 | 01 | 1 | SE-05 | — | Telemetry curves family drawing, active Q-point, and UI sliders integration | manual | `npm run verify` | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -63,11 +62,11 @@ Existing infrastructure covers all phase requirements.
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 10s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 10s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved 2026-06-13

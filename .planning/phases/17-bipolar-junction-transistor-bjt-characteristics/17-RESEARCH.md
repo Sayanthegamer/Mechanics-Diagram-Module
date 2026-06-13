@@ -240,12 +240,12 @@ export function calculateICForPlot(
 | A1 | Resistor values can be fixed ($R_B=10\text{ k}\Omega, R_C=1\text{ k}\Omega$) rather than dynamic. | Summary / Code Examples | Low. Fixed resistors guarantee the sliders sweep correctly across all regions. |
 | A2 | Tab layout is added dynamically to `graph-card` header rather than editing index.html. | Summary / Main App | Low. Programmatic header injection keeps layout changes modular. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **How should the graph trace sweeps be saved?**
    - What we know: The UI-SPEC mentions storing completed sweeps on a slider release or button click, drawing older curves at a lower opacity (`0.35`).
    - What's unclear: The exact maximum number of history curves to keep.
-   - Recommendation: Store up to 5 completed curves in an array on `GraphModule`. Once the limit is exceeded, discard the oldest sweep (FIFO).
+   - Resolution: RESOLVED: Store up to 5 completed curves in a FIFO history queue on GraphModule and draw them at 0.35 opacity. Discard the oldest sweep once this limit is exceeded.
 
 ## Validation Architecture
 
