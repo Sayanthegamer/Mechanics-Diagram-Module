@@ -48,9 +48,21 @@ Exceptions: Grid snap spacing in canvas is 20px (for gate alignment).
 | Role | Size | Weight | Line Height |
 |------|------|--------|-------------|
 | Body | 14px | 400 (regular) | 1.5 |
-| Label | 12px | 500 (medium) | 1.2 |
+| Label | 12px | 400 (regular) | 1.2 |
 | Heading | 18px | 600 (semibold) | 1.2 |
-| Display | 24px | 700 (bold) | 1.2 |
+| Display | 24px | 600 (semibold) | 1.2 |
+
+---
+
+## Visual Hierarchy & Interactions
+
+- **Primary Screen Focal Point:** The interactive sandbox canvas grid where logic gates, switches, inputs, and outputs are placed, dragged, and wired.
+- **Visual Hierarchy:**
+  - **Level 1 (Dominant):** Live sandbox canvas with high-contrast active signal wires (Accent) and larger interactive gate/bulb components.
+  - **Level 2 (Secondary):** Sidebar panels housing the component toolbox, live truth table, and scrolling multi-channel timing diagrams.
+  - **Level 3 (Tertiary):** Presets dropdown selection and header navigation.
+- **Accessibility & Tooltips:**
+  - Any icon-only action (such as the trash/delete icon in the sidebar or toolbox) must provide an explicit `aria-label` fallback (e.g. `aria-label="Delete selected element"`) and display a visual tooltip on hover (e.g. "Delete Selected (Del)").
 
 ---
 
