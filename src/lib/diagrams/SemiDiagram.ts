@@ -186,8 +186,8 @@ export class SemiDiagram {
   public step(dt: number): void {
     if (!this.config) return;
     
-    // Cap dt to prevent instability
-    const finalDt = Math.min(dt, 0.05);
+    // Cap dt to prevent instability and ignore negative steps
+    const finalDt = Math.max(0, Math.min(dt, 0.05));
     this.t += finalDt;
 
     if (this.config.mode === 'diode') {
@@ -919,7 +919,9 @@ export class SemiDiagram {
     ctx.fillStyle = '#10b981';
     
     const spacing = 22;
-    let currentDist = phase;
+    
+    // Safety check: ensure starting phase is valid and positive
+    let currentDist = (isNaN(phase) || !isFinite(phase)) ? 0 : Math.max(0, phase);
 
     for (let i = 0; i < path.length - 1; i++) {
       const p1 = path[i];
@@ -927,7 +929,14 @@ export class SemiDiagram {
       const dx = p2.x - p1.x;
       const dy = p2.y - p1.y;
       const segmentLen = Math.sqrt(dx * dx + dy * dy);
-      while (currentDist < segmentLen) {
+      
+      // Safety check: skip invalid or zero segments
+      if (isNaN(segmentLen) || !isFinite(segmentLen) || segmentLen <= 0) {
+        continue;
+      }
+
+      let safetyCounter = 200; // Max dots per segment
+      while (currentDist < segmentLen && safetyCounter > 0) {
         const ratio = currentDist / segmentLen;
         const x = p1.x + dx * ratio;
         const y = p1.y + dy * ratio;
@@ -937,6 +946,7 @@ export class SemiDiagram {
         ctx.fill();
 
         currentDist += spacing;
+        safetyCounter--;
       }
       currentDist -= segmentLen;
     }

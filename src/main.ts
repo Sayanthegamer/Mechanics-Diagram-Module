@@ -2756,8 +2756,9 @@ function simulationLoop(timestamp: number) {
   let dt = (timestamp - lastTime) / 1000.0; // delta time in seconds
   lastTime = timestamp;
 
-  // Cap delta time to avoid large jumps if window loses focus
+  // Cap delta time to avoid large jumps if window loses focus, and prevent negative time ticks
   if (dt > 0.1) dt = 0.1;
+  if (dt < 0) dt = 0;
 
   if (isPlaying) {
     stepSimulation(dt * simSpeed);
