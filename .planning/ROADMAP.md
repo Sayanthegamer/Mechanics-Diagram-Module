@@ -102,8 +102,8 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 *   **Goal:** Implement the PN Junction Diode bias characteristics and the Half-wave/Full-wave rectifier circuit simulators.
 *   **Depends on:** Phase 14
 *   **Requirements:** SE-01, SE-02
-*   **Plans:** 0/1 plans executed
-    - [ ] 15-01-PLAN.md — Define types, SemiDiagram simulation, GraphModule extensions, and main integration.
+*   **Plans:** 1/1 plans executed
+    - [x] 15-01-PLAN.md — Define types, SemiDiagram simulation, GraphModule extensions, and main integration.
 *   **Success Criteria:**
     1. Diode bias simulation renders dynamic charge carrier movement, depletion region scaling, and plots standard forward/reverse bias I-V curves.
     2. Rectifiers animate alternating current routing matching input frequency and plot input AC vs. output rectified DC waveforms.
@@ -113,6 +113,8 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 *   **Goal:** Implement Zener diode voltage regulation and LED/Solar Cell optoelectronics.
 *   **Depends on:** Phase 15
 *   **Requirements:** SE-03, SE-04
+*   **Plans:** 1/1 plans executed
+    - [x] 16-01-PLAN.md — Extend types, SemiDiagram simulation, GraphModule extensions, and main integration.
 *   **Success Criteria:**
     1. Zener regulator shows voltage regulation stability under load sweep tests.
     2. LED visualizes colored photon emission under forward bias, and Solar Cell shows carrier generation and division from incoming light rays.
@@ -155,10 +157,10 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 | 12. 3D Lorentz & Potentials | v6.0 | 2/2 | Complete | 2026-06-12 |
 | 13. Motional & Induced EMF | v7.0 | 1/1 | Complete | 2026-06-12 |
 | 14. AC Gen & Transformers | v7.0 | 1/1 | Complete | 2026-06-12 |
-| 15. Diode & Rectifiers | v8.0 | 0/1 | Planned    |  |
-| 16. Zener & Opto Devices | v8.0 | 0/1 | Pending | — |
+| 15. Diode & Rectifiers | v8.0 | 1/1 | Complete | 2026-06-12 |
+| 16. Zener & Opto Devices | v8.0 | 1/1 | Complete | 2026-06-13 |
 | 17. BJT Transistors | v8.0 | 0/1 | Pending | — |
 | 18. Logic Gates Sandbox | v8.0 | 0/1 | Pending | — |
 
 ---
-*Roadmap updated: 2026-06-12 after Phase 14 completion*
+*Roadmap updated: 2026-06-13 after Phase 16 completion*

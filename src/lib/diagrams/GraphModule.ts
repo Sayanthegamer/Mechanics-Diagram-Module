@@ -2139,27 +2139,31 @@ export class GraphModule {
     this.ctx.restore();
   }
 
-  private calculateDiodeCurrentForPlot(v: number): number {
+  private calculateDiodeCurrentForPlot(v: number, knee: number = 0.7): number {
     const Is = 0.8; // mA
     const V_breakdown = -12.0; // Volts
     if (v < V_breakdown) {
       return -Is - 4.0 * Math.pow(Math.abs(v - V_breakdown), 1.8);
     }
     if (v > 0) {
-      return Is * (Math.exp(v / 0.13) - 1);
+      return Is * (Math.exp((v - (knee - 0.7)) / 0.13) - Math.exp(-(knee - 0.7) / 0.13));
     }
     return -Is * (1 - Math.exp(v / 2.0));
   }
 
   public drawSemi(
     history: { t: number; vIn: number; vOut: number }[],
-    mode: 'diode' | 'half-wave' | 'full-wave',
+    config: any,
     currentBiasVoltage: number
   ): void {
-    if (mode === 'diode') {
+    if (config.mode === 'diode') {
       this.drawDiodeIV(currentBiasVoltage);
+    } else if (config.mode === 'led') {
+      this.drawLedIV(currentBiasVoltage, config.ledColor || 'red');
+    } else if (config.mode === 'solar') {
+      this.drawSolarIV(config, currentBiasVoltage);
     } else {
-      this.drawSemiOscilloscope(history, mode);
+      this.drawSemiOscilloscope(history, config.mode);
     }
   }
 
@@ -2283,6 +2287,285 @@ export class GraphModule {
       padding.left + 10,
       padding.top + 10
     );
+
+    this.ctx.restore();
+  }
+
+  private drawLedIV(biasVoltage: number, ledColor: 'red' | 'green' | 'blue'): void {
+    this.clear();
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+
+    const axisColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.25)';
+    const gridColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const textColor = this.theme === 'dark' ? '#9ca3af' : '#4b5563';
+
+    const padding = { top: 30, right: 25, bottom: 30, left: 50 };
+    const graphWidth = width - padding.left - padding.right;
+    const graphHeight = height - padding.top - padding.bottom;
+
+    const vMin = -15.0;
+    const vMax = 5.0;
+    const iMin = -100.0;
+    const iMax = 150.0;
+
+    const getXScreen = (v: number) => padding.left + ((v - vMin) / (vMax - vMin)) * graphWidth;
+    const getYScreen = (i: number) => padding.top + (1.0 - (i - iMin) / (iMax - iMin)) * graphHeight;
+
+    const knee = ledColor === 'blue' ? 3.0 : ledColor === 'green' ? 2.2 : 1.8;
+
+    this.ctx.save();
+
+    // 1. Grid
+    this.ctx.strokeStyle = gridColor;
+    this.ctx.lineWidth = 1;
+
+    for (let v = -15; v <= 5; v += 2) {
+      const sx = getXScreen(v);
+      this.ctx.beginPath();
+      this.ctx.moveTo(sx, padding.top);
+      this.ctx.lineTo(sx, height - padding.bottom);
+      this.ctx.stroke();
+
+      this.ctx.fillStyle = textColor;
+      this.ctx.font = '9px Outfit, sans-serif';
+      this.ctx.textAlign = 'center';
+      this.ctx.textBaseline = 'top';
+      this.ctx.fillText(`${v}V`, sx, height - padding.bottom + 6);
+    }
+
+    for (let i = -100; i <= 150; i += 50) {
+      const sy = getYScreen(i);
+      this.ctx.beginPath();
+      this.ctx.moveTo(padding.left, sy);
+      this.ctx.lineTo(width - padding.right, sy);
+      this.ctx.stroke();
+
+      this.ctx.fillStyle = textColor;
+      this.ctx.font = '9px Outfit, sans-serif';
+      this.ctx.textAlign = 'right';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText(`${i}mA`, padding.left - 8, sy);
+    }
+
+    // 2. Axes
+    this.ctx.strokeStyle = axisColor;
+    this.ctx.lineWidth = 1.5;
+    
+    const xZero = getXScreen(0);
+    this.ctx.beginPath();
+    this.ctx.moveTo(xZero, padding.top);
+    this.ctx.lineTo(xZero, height - padding.bottom);
+    this.ctx.stroke();
+
+    const yZero = getYScreen(0);
+    this.ctx.beginPath();
+    this.ctx.moveTo(padding.left, yZero);
+    this.ctx.lineTo(width - padding.right, yZero);
+    this.ctx.stroke();
+
+    // Axis Labels
+    this.ctx.fillStyle = this.theme === 'dark' ? '#fff' : '#000';
+    this.ctx.font = 'bold 10px Outfit, sans-serif';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText('Current I (mA)', xZero + 8, padding.top - 10);
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText('Voltage V (V)', width - padding.right, yZero - 8);
+
+    // 3. LED I-V Curve
+    const ledCurveColor = ledColor === 'blue' ? '#3b82f6' : ledColor === 'green' ? '#10b981' : '#ef4444';
+    this.ctx.strokeStyle = ledCurveColor;
+    this.ctx.lineWidth = 2.5;
+    this.ctx.beginPath();
+
+    const steps = 200;
+    for (let step = 0; step <= steps; step++) {
+      const v = vMin + (step / steps) * (vMax - vMin);
+      const i = this.calculateDiodeCurrentForPlot(v, knee);
+      const sx = getXScreen(v);
+      const sy = getYScreen(i);
+      if (step === 0) this.ctx.moveTo(sx, sy);
+      else this.ctx.lineTo(sx, sy);
+    }
+    this.ctx.stroke();
+
+    // 4. Live dot
+    const liveI = this.calculateDiodeCurrentForPlot(biasVoltage, knee);
+    const liveX = getXScreen(biasVoltage);
+    const liveY = getYScreen(liveI);
+
+    const pulseRadius = 6 + Math.abs(Math.sin(performance.now() * 0.006)) * 4;
+    this.ctx.fillStyle = ledCurveColor + '44';
+    this.ctx.beginPath();
+    this.ctx.arc(liveX, liveY, pulseRadius, 0, Math.PI * 2);
+    this.ctx.fill();
+
+    this.ctx.fillStyle = ledCurveColor;
+    this.ctx.beginPath();
+    this.ctx.arc(liveX, liveY, 4.5, 0, Math.PI * 2);
+    this.ctx.fill();
+
+    // Overlay text
+    this.ctx.fillStyle = this.theme === 'dark' ? '#eee' : '#111';
+    this.ctx.font = 'bold 11px JetBrains Mono, monospace';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText(
+      `LED: ${ledColor.toUpperCase()} | Knee: ${knee.toFixed(1)}V | Bias: ${biasVoltage.toFixed(2)}V | I: ${liveI.toFixed(1)}mA`,
+      padding.left + 10,
+      padding.top + 10
+    );
+
+    this.ctx.restore();
+  }
+
+  private drawSolarIV(config: any, terminalV: number): void {
+    this.clear();
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+
+    const axisColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.25)';
+    const gridColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const textColor = this.theme === 'dark' ? '#9ca3af' : '#4b5563';
+
+    const padding = { top: 35, right: 25, bottom: 30, left: 55 };
+    const graphWidth = width - padding.left - padding.right;
+    const graphHeight = height - padding.top - padding.bottom;
+
+    const vMin = -0.1;
+    const vMax = 0.8;
+    const iMin = -120.0;
+    const iMax = 20.0;
+
+    const getXScreen = (v: number) => padding.left + ((v - vMin) / (vMax - vMin)) * graphWidth;
+    const getYScreen = (i: number) => padding.top + (1.0 - (i - iMin) / (iMax - iMin)) * graphHeight;
+
+    const intensity = config.solarLightIntensity ?? 50;
+    const lambda = config.solarWavelength ?? 550;
+    const isEHPAllowed = lambda <= 620;
+    const I_sc = isEHPAllowed ? intensity * 1.0 : 0;
+    const I_0 = 1e-4;
+    const V_T = 0.05;
+
+    this.ctx.save();
+
+    // 1. Grid
+    this.ctx.strokeStyle = gridColor;
+    this.ctx.lineWidth = 1;
+
+    for (let v = 0; v <= 0.8; v += 0.2) {
+      const sx = getXScreen(v);
+      this.ctx.beginPath();
+      this.ctx.moveTo(sx, padding.top);
+      this.ctx.lineTo(sx, height - padding.bottom);
+      this.ctx.stroke();
+
+      this.ctx.fillStyle = textColor;
+      this.ctx.font = '9px Outfit, sans-serif';
+      this.ctx.textAlign = 'center';
+      this.ctx.textBaseline = 'top';
+      this.ctx.fillText(`${v.toFixed(1)}V`, sx, height - padding.bottom + 6);
+    }
+
+    for (let i = -120; i <= 20; i += 20) {
+      const sy = getYScreen(i);
+      this.ctx.beginPath();
+      this.ctx.moveTo(padding.left, sy);
+      this.ctx.lineTo(width - padding.right, sy);
+      this.ctx.stroke();
+
+      this.ctx.fillStyle = textColor;
+      this.ctx.font = '9px Outfit, sans-serif';
+      this.ctx.textAlign = 'right';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText(`${i}mA`, padding.left - 8, sy);
+    }
+
+    // 2. Axes
+    this.ctx.strokeStyle = axisColor;
+    this.ctx.lineWidth = 1.5;
+
+    const xZero = getXScreen(0);
+    this.ctx.beginPath();
+    this.ctx.moveTo(xZero, padding.top);
+    this.ctx.lineTo(xZero, height - padding.bottom);
+    this.ctx.stroke();
+
+    const yZero = getYScreen(0);
+    this.ctx.beginPath();
+    this.ctx.moveTo(padding.left, yZero);
+    this.ctx.lineTo(width - padding.right, yZero);
+    this.ctx.stroke();
+
+    // Axis Labels
+    this.ctx.fillStyle = this.theme === 'dark' ? '#fff' : '#000';
+    this.ctx.font = 'bold 10px Outfit, sans-serif';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText('Current I (mA)', xZero + 8, padding.top - 10);
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText('Voltage V (V)', width - padding.right, yZero - 8);
+
+    // 3. Solar Cell IV Curve
+    this.ctx.strokeStyle = '#fbbf24';
+    this.ctx.lineWidth = 2.5;
+    this.ctx.beginPath();
+
+    const steps = 150;
+    for (let step = 0; step <= steps; step++) {
+      const v = vMin + (step / steps) * (vMax - vMin);
+      const i = I_0 * (Math.exp(v / V_T) - 1) - I_sc;
+      const sx = getXScreen(v);
+      const sy = getYScreen(i);
+      if (step === 0) this.ctx.moveTo(sx, sy);
+      else this.ctx.lineTo(sx, sy);
+    }
+    this.ctx.stroke();
+
+    // 4. Operating Point and Resistor load line
+    if (I_sc > 0) {
+      const opV = terminalV;
+      const opI = I_0 * (Math.exp(opV / V_T) - 1) - I_sc;
+      
+      const opX = getXScreen(opV);
+      const opY = getYScreen(opI);
+
+      // Resistor Load Line
+      this.ctx.strokeStyle = 'rgba(156, 163, 175, 0.4)';
+      this.ctx.setLineDash([4, 4]);
+      this.ctx.lineWidth = 1.5;
+      this.ctx.beginPath();
+      this.ctx.moveTo(getXScreen(0), getYScreen(0));
+      this.ctx.lineTo(opX, opY);
+      this.ctx.stroke();
+      this.ctx.setLineDash([]);
+
+      // Operating point dot
+      const pulseRadius = 6 + Math.abs(Math.sin(performance.now() * 0.006)) * 4;
+      this.ctx.fillStyle = 'rgba(251, 191, 36, 0.3)';
+      this.ctx.beginPath();
+      this.ctx.arc(opX, opY, pulseRadius, 0, Math.PI * 2);
+      this.ctx.fill();
+
+      this.ctx.fillStyle = '#fbbf24';
+      this.ctx.beginPath();
+      this.ctx.arc(opX, opY, 4.5, 0, Math.PI * 2);
+      this.ctx.fill();
+
+      // Live metrics text
+      const power_mW = opV * Math.abs(opI);
+      this.ctx.fillStyle = this.theme === 'dark' ? '#eee' : '#111';
+      this.ctx.font = 'bold 11px JetBrains Mono, monospace';
+      this.ctx.textAlign = 'left';
+      this.ctx.fillText(
+        `V_cell: ${opV.toFixed(3)}V | I_cell: ${Math.abs(opI).toFixed(1)}mA | P_out: ${power_mW.toFixed(1)}mW`,
+        padding.left + 10,
+        padding.top + 10
+      );
+    } else {
+      this.ctx.fillStyle = '#ef4444';
+      this.ctx.font = 'bold 11px JetBrains Mono, monospace';
+      this.ctx.textAlign = 'left';
+      this.ctx.fillText('Blocked / No Carrier Generation', padding.left + 10, padding.top + 10);
+    }
 
     this.ctx.restore();
   }

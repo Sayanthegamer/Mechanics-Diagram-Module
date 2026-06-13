@@ -747,6 +747,42 @@ const PRESETS: Record<string, PhysicsConfig> = {
     loadResistance: 1000,
     filterCapacitance: 100,
     showGrid: true
+  },
+  'semi-zener': {
+    type: 'semiconductor',
+    mode: 'zener',
+    biasVoltage: 0.0,
+    dopingLevel: 5,
+    acFrequency: 50,
+    loadResistance: 1000,
+    filterCapacitance: 100,
+    showGrid: true,
+    zenerVoltage: 5.0,
+    zenerInputSourceType: 'ac',
+    zenerBiasDC: 8.0
+  },
+  'semi-led': {
+    type: 'semiconductor',
+    mode: 'led',
+    biasVoltage: 1.5,
+    dopingLevel: 5,
+    acFrequency: 50,
+    loadResistance: 1000,
+    filterCapacitance: 100,
+    showGrid: true,
+    ledColor: 'red'
+  },
+  'semi-solar': {
+    type: 'semiconductor',
+    mode: 'solar',
+    biasVoltage: 0.0,
+    dopingLevel: 5,
+    acFrequency: 50,
+    loadResistance: 500,
+    filterCapacitance: 100,
+    showGrid: true,
+    solarLightIntensity: 50,
+    solarWavelength: 550
   }
 };
 
@@ -1652,6 +1688,12 @@ function applyConfig(config: PhysicsConfig) {
     if (config.mode === 'diode') {
       graphModule.mode = 'diode-iv';
       graphTitle.innerText = 'Real-Time Graph: DIODE I-V CHARACTERISTIC';
+    } else if (config.mode === 'led') {
+      graphModule.mode = 'diode-iv';
+      graphTitle.innerText = 'Real-Time Graph: LED I-V CHARACTERISTIC & KNEE SHIFT';
+    } else if (config.mode === 'solar') {
+      graphModule.mode = 'diode-iv';
+      graphTitle.innerText = 'Real-Time Graph: SOLAR CELL IV CHARACTERISTIC (QUADRANT IV)';
     } else {
       graphModule.mode = 'oscilloscope-yt';
       graphTitle.innerText = 'Real-Time Graph: DOUBLE-CHANNEL OSCILLOSCOPE (Y-T)';
@@ -1705,6 +1747,15 @@ function updateTitles(config: PhysicsConfig) {
     if (config.mode === 'diode') {
       canvasTitle.innerText = "PN Junction Diode: Carrier Bias Lab";
       graphTitle.innerText = "Real-Time Graph: DIODE I-V CHARACTERISTIC";
+    } else if (config.mode === 'zener') {
+      canvasTitle.innerText = "Zener Regulator: Voltage Clamping Circuit";
+      graphTitle.innerText = "Real-Time Graph: DOUBLE-CHANNEL OSCILLOSCOPE (Y-T)";
+    } else if (config.mode === 'led') {
+      canvasTitle.innerText = "LED Lab: Carrier Recombination & Light Emission";
+      graphTitle.innerText = "Real-Time Graph: LED I-V CHARACTERISTIC & KNEE SHIFT";
+    } else if (config.mode === 'solar') {
+      canvasTitle.innerText = "Solar Cell: Photoelectric Generation & Power Load";
+      graphTitle.innerText = "Real-Time Graph: SOLAR CELL IV CHARACTERISTIC (QUADRANT IV)";
     } else if (config.mode === 'half-wave') {
       canvasTitle.innerText = "AC Rectifier: HALF-WAVE RECTIFIER CIRCUIT";
       graphTitle.innerText = "Real-Time Graph: DOUBLE-CHANNEL OSCILLOSCOPE (Y-T)";
@@ -2583,6 +2634,137 @@ function renderSliders(config: PhysicsConfig) {
       });
       addSlider('Doping Level', 1, 10, 1, config.dopingLevel, (v) => {
         config.dopingLevel = v;
+        semiDiagram.setConfig(config);
+      });
+    } else if (config.mode === 'zener') {
+      addSlider('Zener Voltage Vz (V)', 3.0, 10.0, 0.5, config.zenerVoltage ?? 5.0, (v) => {
+        config.zenerVoltage = v;
+        semiDiagram.setConfig(config);
+      });
+      
+      // Add source type select
+      const selectWrapper = document.createElement('div');
+      selectWrapper.className = 'slider-container';
+      selectWrapper.style.marginBottom = '12px';
+      
+      const selectLabel = document.createElement('label');
+      selectLabel.style.display = 'block';
+      selectLabel.style.fontSize = '12px';
+      selectLabel.style.fontWeight = 'bold';
+      selectLabel.style.marginBottom = '4px';
+      selectLabel.innerText = 'Input Source';
+      
+      const selectEl = document.createElement('select');
+      selectEl.className = 'select-preset';
+      selectEl.style.width = '100%';
+      selectEl.style.padding = '6px';
+      selectEl.style.borderRadius = '4px';
+      selectEl.style.backgroundColor = '#16161a';
+      selectEl.style.color = '#fff';
+      selectEl.style.border = '1px solid #3f3f46';
+      
+      const optAC = document.createElement('option');
+      optAC.value = 'ac';
+      optAC.innerText = 'AC Voltage Source (12V Peak)';
+      const optDC = document.createElement('option');
+      optDC.value = 'dc';
+      optDC.innerText = 'DC Voltage Source';
+      
+      selectEl.appendChild(optAC);
+      selectEl.appendChild(optDC);
+      selectEl.value = config.zenerInputSourceType || 'ac';
+      
+      selectEl.addEventListener('change', () => {
+        config.zenerInputSourceType = selectEl.value as 'ac' | 'dc';
+        semiDiagram.setConfig(config);
+        renderSliders(config);
+      });
+      
+      selectWrapper.appendChild(selectLabel);
+      selectWrapper.appendChild(selectEl);
+      dynamicSliders.appendChild(selectWrapper);
+
+      if (config.zenerInputSourceType === 'dc') {
+        addSlider('DC Bias Voltage (V)', 0.0, 15.0, 0.1, config.zenerBiasDC ?? 8.0, (v) => {
+          config.zenerBiasDC = v;
+          semiDiagram.setConfig(config);
+        });
+      } else {
+        addSlider('AC Frequency (Hz)', 10, 200, 5, config.acFrequency, (v) => {
+          config.acFrequency = v;
+          semiDiagram.setConfig(config);
+        });
+      }
+
+      addSlider('Load Resistance (Ω)', 100, 10000, 100, config.loadResistance, (v) => {
+        config.loadResistance = v;
+        semiDiagram.setConfig(config);
+      });
+    } else if (config.mode === 'led') {
+      addSlider('Bias Voltage (V)', 0.0, 5.0, 0.1, config.biasVoltage, (v) => {
+        config.biasVoltage = v;
+        semiDiagram.setConfig(config);
+      });
+      addSlider('Doping Level', 1, 10, 1, config.dopingLevel, (v) => {
+        config.dopingLevel = v;
+        semiDiagram.setConfig(config);
+      });
+
+      // LED Color Select
+      const selectWrapper = document.createElement('div');
+      selectWrapper.className = 'slider-container';
+      selectWrapper.style.marginBottom = '12px';
+      
+      const selectLabel = document.createElement('label');
+      selectLabel.style.display = 'block';
+      selectLabel.style.fontSize = '12px';
+      selectLabel.style.fontWeight = 'bold';
+      selectLabel.style.marginBottom = '4px';
+      selectLabel.innerText = 'LED Wavelength / Color';
+      
+      const selectEl = document.createElement('select');
+      selectEl.className = 'select-preset';
+      selectEl.style.width = '100%';
+      selectEl.style.padding = '6px';
+      selectEl.style.borderRadius = '4px';
+      selectEl.style.backgroundColor = '#16161a';
+      selectEl.style.color = '#fff';
+      selectEl.style.border = '1px solid #3f3f46';
+      
+      const optRed = document.createElement('option');
+      optRed.value = 'red';
+      optRed.innerText = 'Red (650nm, Knee: 1.8V)';
+      const optGreen = document.createElement('option');
+      optGreen.value = 'green';
+      optGreen.innerText = 'Green (520nm, Knee: 2.2V)';
+      const optBlue = document.createElement('option');
+      optBlue.value = 'blue';
+      optBlue.innerText = 'Blue (460nm, Knee: 3.0V)';
+      
+      selectEl.appendChild(optRed);
+      selectEl.appendChild(optGreen);
+      selectEl.appendChild(optBlue);
+      selectEl.value = config.ledColor || 'red';
+      
+      selectEl.addEventListener('change', () => {
+        config.ledColor = selectEl.value as 'red' | 'green' | 'blue';
+        semiDiagram.setConfig(config);
+      });
+      
+      selectWrapper.appendChild(selectLabel);
+      selectWrapper.appendChild(selectEl);
+      dynamicSliders.appendChild(selectWrapper);
+    } else if (config.mode === 'solar') {
+      addSlider('Light Intensity (%)', 0, 100, 1, config.solarLightIntensity ?? 50, (v) => {
+        config.solarLightIntensity = v;
+        semiDiagram.setConfig(config);
+      });
+      addSlider('Light Wavelength (nm)', 380, 750, 10, config.solarWavelength ?? 550, (v) => {
+        config.solarWavelength = v;
+        semiDiagram.setConfig(config);
+      });
+      addSlider('Load Resistance (Ω)', 10, 2000, 10, config.loadResistance, (v) => {
+        config.loadResistance = v;
         semiDiagram.setConfig(config);
       });
     } else {

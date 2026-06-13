@@ -279,13 +279,19 @@ export interface EmiConfig extends BaseConfig {
 // ------------------ SEMICONDUCTORS (PN JUNCTION & RECTIFIERS) ------------------
 export interface SemiConfig extends BaseConfig {
   type: 'semiconductor';
-  mode: 'diode' | 'half-wave' | 'full-wave';
-  biasVoltage: number; // For diode mode: -15V to 5V
+  mode: 'diode' | 'half-wave' | 'full-wave' | 'zener' | 'led' | 'solar';
+  biasVoltage: number; // For diode/LED mode: -15V to 5V
   dopingLevel: number; // e.g. 1 to 10
-  acFrequency: number; // For rectifiers: 10 to 200 Hz
-  loadResistance: number; // For rectifiers: 100 to 10000 ohms
+  acFrequency: number; // For rectifiers / Zener AC: 10 to 200 Hz
+  loadResistance: number; // For rectifiers / Zener load / Solar load: 10 to 10000 ohms
   filterCapacitance: number; // For rectifiers: 0 to 1000 microfarads
   showGrid: boolean;
+  zenerVoltage?: number; // 3.0 to 10.0 V
+  zenerInputSourceType?: 'dc' | 'ac';
+  zenerBiasDC?: number; // 0 to 15 V
+  ledColor?: 'red' | 'green' | 'blue';
+  solarLightIntensity?: number; // 0 to 100%
+  solarWavelength?: number; // 380 to 750 nm
 }
 
 export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig | EmiConfig | SemiConfig;

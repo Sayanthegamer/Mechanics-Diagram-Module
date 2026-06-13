@@ -20,6 +20,21 @@ interface StaticIon {
   y: number;
 }
 
+interface Photon {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  life: number;
+}
+
+interface SolarRay {
+  x: number;
+  y: number;
+  speed: number;
+}
+
 export class SemiDiagram {
   private pc: PhysicsCanvas;
   private config!: SemiConfig;
@@ -40,6 +55,19 @@ export class SemiDiagram {
   public generatorPhase: number = 0;
   public loadPhase: number = 0;
   public isConducting: boolean = false;
+
+  // Optoelectronics State
+  public photons: Photon[] = [];
+  public solarRays: SolarRay[] = [];
+  public solarRaySpawnTimer: number = 0;
+
+  // Zener State
+  public zenerIS: number = 0;
+  public zenerIZ: number = 0;
+  public zenerIL: number = 0;
+  public zenerSourcePhase: number = 0;
+  public zenerDiodePhase: number = 0;
+  public zenerLoadPhase: number = 0;
 
   // History buffer for oscilloscope YT plot
   public history: { t: number; vIn: number; vOut: number }[] = [];
@@ -90,6 +118,17 @@ export class SemiDiagram {
     this.history = [];
     this.recombinations = [];
     this.isDraggingJunction = false;
+
+    this.photons = [];
+    this.solarRays = [];
+    this.solarRaySpawnTimer = 0;
+
+    this.zenerIS = 0;
+    this.zenerIZ = 0;
+    this.zenerIL = 0;
+    this.zenerSourcePhase = 0;
+    this.zenerDiodePhase = 0;
+    this.zenerLoadPhase = 0;
 
     this.initializeParticles();
   }
@@ -192,8 +231,434 @@ export class SemiDiagram {
 
     if (this.config.mode === 'diode') {
       this.stepDiode(finalDt);
+    } else if (this.config.mode === 'zener') {
+      this.stepZener(finalDt);
+    } else if (this.config.mode === 'led') {
+      this.stepLed(finalDt);
+    } else if (this.config.mode === 'solar') {
+      this.stepSolar(finalDt);
     } else {
       this.stepRectifiers(finalDt);
+    }
+  }
+
+  private stepZener(dt: number): void {
+    const freq = this.config.acFrequency ?? 50;
+    const R_L = this.config.loadResistance ?? 1000;
+    const R_S = 220; // Ohms
+    const V_Z = this.config.zenerVoltage ?? 5.0;
+
+    let vIn = 0;
+    if (this.config.zenerInputSourceType === 'ac') {
+      // AC source amplitude 12V to demonstrate clamping/clipping
+      vIn = 12.0 * Math.sin(2 * Math.PI * freq * this.t);
+    } else {
+      // DC source
+      vIn = this.config.zenerBiasDC ?? 0.0;
+    }
+
+    // Solve currents with Zener cathode connected to the top rail:
+    // If vIn > 0: Zener clamps to +V_Z in reverse bias if vIn * RL/(RS+RL) > V_Z.
+    // If vIn < 0: Zener clamps to -0.7V in forward bias if vIn * RL/(RS+RL) < -0.7.
+    let vOut = 0;
+    let iS = 0; // source current
+    let iZ = 0; // Zener current
+    let iL = 0; // load current
+
+    const divider = R_L / (R_S + R_L);
+    if (vIn >= 0) {
+      if (vIn * divider > V_Z) {
+        vOut = V_Z;
+        iL = V_Z / R_L;
+        iS = (vIn - V_Z) / R_S;
+        iZ = iS - iL;
+      } else {
+        vOut = vIn * divider;
+        iS = vOut / R_L;
+        iL = iS;
+        iZ = 0;
+      }
+    } else {
+      if (vIn * divider < -0.7) {
+        vOut = -0.7;
+        iL = -0.7 / R_L;
+        iS = (vIn + 0.7) / R_S;
+        iZ = iS - iL;
+      } else {
+        vOut = vIn * divider;
+        iS = vOut / R_L;
+        iL = iS;
+        iZ = 0;
+      }
+    }
+
+    this.vOut = vOut;
+    this.zenerIS = iS;
+    this.zenerIZ = iZ;
+    this.zenerIL = iL;
+
+    // Convert currents to mA for visualization & phase speed
+    const iS_mA = iS * 1000;
+    const iZ_mA = iZ * 1000;
+    const iL_mA = iL * 1000;
+
+    // Phase spacing is 22. Adjust speeds.
+    const speedScale = 12.0;
+    this.zenerSourcePhase = (this.zenerSourcePhase + iS_mA * speedScale * dt) % 22;
+    if (this.zenerSourcePhase < 0) this.zenerSourcePhase += 22;
+
+    this.zenerDiodePhase = (this.zenerDiodePhase + iZ_mA * speedScale * dt) % 22;
+    if (this.zenerDiodePhase < 0) this.zenerDiodePhase += 22;
+
+    this.zenerLoadPhase = (this.zenerLoadPhase + iL_mA * speedScale * dt) % 22;
+    if (this.zenerLoadPhase < 0) this.zenerLoadPhase += 22;
+
+    // Save history
+    this.history.push({
+      t: this.t,
+      vIn,
+      vOut
+    });
+    if (this.history.length > this.maxHistory) {
+      this.history.shift();
+    }
+  }
+
+  private stepLed(dt: number): void {
+    // 1. Update fading recombinations
+    this.recombinations = this.recombinations.filter(r => {
+      r.life -= dt;
+      return r.life > 0;
+    });
+
+    // 2. Update emitted photons
+    this.photons = this.photons.filter(p => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      return p.life > 0;
+    });
+
+    const ledColor = this.config.ledColor || 'red';
+    const vKnee = ledColor === 'blue' ? 3.0 : ledColor === 'green' ? 2.2 : 1.8;
+    const bias = this.config.biasVoltage;
+
+    // Depletion width W
+    const diff = Math.max(0.01, vKnee - bias);
+    const W = Math.max(0.1, Math.min(4.0, 0.9 * Math.sqrt(diff)));
+
+    const doping = this.config.dopingLevel;
+    const recombinationRadius = 0.2;
+
+    // 3. Update carrier particles
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+
+      // Thermal diffusion
+      const thermalScale = Math.max(1.0, 3.5 - doping * 0.15);
+      p.vx += (Math.random() - 0.5) * thermalScale * dt;
+      p.vy += (Math.random() - 0.5) * thermalScale * dt;
+
+      // Drift in depletion zone [-W/2, W/2]
+      if (p.x >= -W / 2 && p.x <= W / 2) {
+        const fieldStrength = -3.5 * (vKnee - bias);
+        const accX = p.type === 'hole' ? fieldStrength : -fieldStrength;
+        p.vx += accX * dt;
+      }
+
+      // Cap speed
+      const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+      const maxSpeed = 3.5;
+      if (speed > maxSpeed) {
+        p.vx = (p.vx / speed) * maxSpeed;
+        p.vy = (p.vy / speed) * maxSpeed;
+      }
+
+      // Move
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      // Boundary collisions
+      if (p.y < -1.95) { p.y = -1.95; p.vy = -p.vy; }
+      if (p.y > 1.95) { p.y = 1.95; p.vy = -p.vy; }
+
+      // Terminal injection (re-injection at boundaries when forward biased)
+      if (p.x < -3.95) {
+        if (bias > 0 && p.type === 'electron') {
+          p.x = 3.95;
+          p.y = -1.9 + Math.random() * 3.8;
+          p.vx = -Math.abs(p.vx);
+        } else {
+          p.x = -3.95;
+          p.vx = -p.vx;
+        }
+      } else if (p.x > 3.95) {
+        if (bias > 0 && p.type === 'hole') {
+          p.x = -3.95;
+          p.y = -1.9 + Math.random() * 3.8;
+          p.vx = Math.abs(p.vx);
+        } else {
+          p.x = 3.95;
+          p.vx = -p.vx;
+        }
+      }
+    }
+
+    // 4. Recombination and Photon emission
+    const photonColor = ledColor === 'blue' ? '59, 130, 246' : ledColor === 'green' ? '16, 185, 129' : '239, 68, 68';
+    
+    for (let i = 0; i < this.particles.length; i++) {
+      const p1 = this.particles[i];
+      if (!p1) continue;
+
+      for (let j = i + 1; j < this.particles.length; j++) {
+        const p2 = this.particles[j];
+        if (!p2 || p1.type === p2.type) continue;
+
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < recombinationRadius) {
+          const rx = (p1.x + p2.x) / 2;
+          const ry = (p1.y + p2.y) / 2;
+
+          // Add flash
+          this.recombinations.push({
+            x: rx,
+            y: ry,
+            life: 0.5
+          });
+
+          // Shoot outward flying photon particles!
+          const numPhotons = 4;
+          for (let k = 0; k < numPhotons; k++) {
+            const angle = Math.random() * 2 * Math.PI;
+            const speed = 2.0 + Math.random() * 1.5;
+            this.photons.push({
+              x: rx,
+              y: ry,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              color: photonColor,
+              life: 0.8 + Math.random() * 0.4
+            });
+          }
+
+          // Regenerate carriers at contacts
+          p1.x = -3.9;
+          p1.y = -1.9 + Math.random() * 3.8;
+          p1.type = 'hole';
+          p1.vx = Math.random() * 0.8;
+          p1.vy = (Math.random() - 0.5) * 0.8;
+
+          p2.x = 3.9;
+          p2.y = -1.9 + Math.random() * 3.8;
+          p2.type = 'electron';
+          p2.vx = -Math.random() * 0.8;
+          p2.vy = (Math.random() - 0.5) * 0.8;
+          break;
+        }
+      }
+    }
+  }
+
+  private stepSolar(dt: number): void {
+    const intensity = this.config.solarLightIntensity ?? 50;
+    const lambda = this.config.solarWavelength ?? 550;
+    const R_load = this.config.loadResistance ?? 1000;
+
+    // 1. Solve solar cell IV
+    const isEHPAllowed = lambda <= 620;
+    const I_sc = isEHPAllowed ? (intensity * 1.0) : 0.0;
+    const I_0 = 1e-4; // mA
+    const V_T = 0.05; // thermal voltage scale
+    const V_oc = I_sc > 0 ? V_T * Math.log(I_sc / I_0 + 1) : 0;
+
+    let V = 0;
+    if (I_sc > 0 && R_load > 0) {
+      let low = 0;
+      let high = V_oc;
+      for (let iter = 0; iter < 15; iter++) {
+        V = (low + high) / 2;
+        const f = I_sc - I_0 * (Math.exp(V / V_T) - 1) - V / R_load;
+        if (f > 0) {
+          low = V;
+        } else {
+          high = V;
+        }
+      }
+    }
+    this.vOut = V; // Save terminal voltage
+
+    // Depletion width W
+    const V_bi = 0.7;
+    const W = Math.max(0.1, Math.min(4.0, 0.9 * Math.sqrt(Math.max(0.01, V_bi - V))));
+
+    // 2. Animate incoming light rays (photons)
+    this.solarRaySpawnTimer += dt;
+    const spawnRate = 0.1 / ((intensity + 10) / 110);
+    if (this.solarRaySpawnTimer > spawnRate) {
+      this.solarRaySpawnTimer = 0;
+      this.solarRays.push({
+        x: -4.0 + Math.random() * 8.0,
+        y: 2.2, // Spawn above junction box
+        speed: 3.5 + Math.random() * 2.0
+      });
+    }
+
+    // Move rays and check for EHP generation at interface (y = 0)
+    this.solarRays = this.solarRays.filter(ray => {
+      const nextY = ray.y - ray.speed * dt;
+      // Interface crossing check (crossing y = 0)
+      if (ray.y >= 0 && nextY < 0) {
+        if (isEHPAllowed && Math.abs(ray.x) < 3.8 && Math.random() < 0.75) {
+          // Spawn EHP within depletion region or nearby
+          const spawnX = ray.x;
+          const spawnY = -0.5 + Math.random() * 1.0;
+          this.particles.push({
+            x: spawnX,
+            y: spawnY,
+            vx: (Math.random() - 0.5) * 0.5,
+            vy: (Math.random() - 0.5) * 0.5,
+            type: 'hole'
+          });
+          this.particles.push({
+            x: spawnX,
+            y: spawnY,
+            vx: (Math.random() - 0.5) * 0.5,
+            vy: (Math.random() - 0.5) * 0.5,
+            type: 'electron'
+          });
+          // Visual recombination flash at spawning spot representing generation flash
+          this.recombinations.push({
+            x: spawnX,
+            y: spawnY,
+            life: 0.25
+          });
+        }
+      }
+      ray.y = nextY;
+      return ray.y > -2.2;
+    });
+
+    // 3. Update recombinations
+    this.recombinations = this.recombinations.filter(r => {
+      r.life -= dt;
+      return r.life > 0;
+    });
+
+    // 4. Update carrier particles
+    // Built-in electric field points left (-x direction)
+    const fieldStrength = 4.0;
+    const doping = this.config.dopingLevel;
+    const recombinationRadius = 0.2;
+
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+
+      // Diffusion
+      const thermalScale = Math.max(1.0, 3.5 - doping * 0.15);
+      p.vx += (Math.random() - 0.5) * thermalScale * dt;
+      p.vy += (Math.random() - 0.5) * thermalScale * dt;
+
+      // Drift under electric field in depletion zone [-W/2, W/2]
+      if (p.x >= -W / 2 && p.x <= W / 2) {
+        const accX = p.type === 'hole' ? -fieldStrength : fieldStrength;
+        p.vx += accX * dt;
+      }
+
+      // Cap speed
+      const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+      const maxSpeed = 3.5;
+      if (speed > maxSpeed) {
+        p.vx = (p.vx / speed) * maxSpeed;
+        p.vy = (p.vy / speed) * maxSpeed;
+      }
+
+      // Move
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      // Boundary collisions
+      if (p.y < -1.95) { p.y = -1.95; p.vy = -p.vy; }
+      if (p.y > 1.95) { p.y = 1.95; p.vy = -p.vy; }
+
+      // Collection at contacts
+      if (p.x < -3.95) {
+        if (p.type === 'hole') {
+          this.particles.splice(i, 1);
+          i--;
+          continue;
+        } else {
+          p.x = -3.95;
+          p.vx = -p.vx;
+        }
+      } else if (p.x > 3.95) {
+        if (p.type === 'electron') {
+          this.particles.splice(i, 1);
+          i--;
+          continue;
+        } else {
+          p.x = 3.95;
+          p.vx = -p.vx;
+        }
+      }
+    }
+
+    // Stabilize carrier numbers
+    const baseline = 25 + doping * 4;
+    let holesCount = 0;
+    let electronsCount = 0;
+    this.particles.forEach(p => {
+      if (p.type === 'hole' && p.x < 0) holesCount++;
+      if (p.type === 'electron' && p.x > 0) electronsCount++;
+    });
+
+    if (holesCount < baseline) {
+      this.particles.push({
+        x: -4.0 + Math.random() * 3.5,
+        y: -1.9 + Math.random() * 3.8,
+        vx: (Math.random() - 0.5) * 1.5,
+        vy: (Math.random() - 0.5) * 1.5,
+        type: 'hole'
+      });
+    }
+    if (electronsCount < baseline) {
+      this.particles.push({
+        x: 0.5 + Math.random() * 3.5,
+        y: -1.9 + Math.random() * 3.8,
+        vx: (Math.random() - 0.5) * 1.5,
+        vy: (Math.random() - 0.5) * 1.5,
+        type: 'electron'
+      });
+    }
+
+    // Recombinations
+    for (let i = 0; i < this.particles.length; i++) {
+      const p1 = this.particles[i];
+      if (!p1) continue;
+
+      for (let j = i + 1; j < this.particles.length; j++) {
+        const p2 = this.particles[j];
+        if (!p2 || p1.type === p2.type) continue;
+
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < recombinationRadius) {
+          this.recombinations.push({
+            x: (p1.x + p2.x) / 2,
+            y: (p1.y + p2.y) / 2,
+            life: 0.5
+          });
+          this.particles.splice(j, 1);
+          this.particles.splice(i, 1);
+          i--;
+          break;
+        }
+      }
     }
   }
 
@@ -395,6 +860,12 @@ export class SemiDiagram {
 
     if (this.config.mode === 'diode') {
       this.drawDiodeLab();
+    } else if (this.config.mode === 'zener') {
+      this.drawZenerCircuit();
+    } else if (this.config.mode === 'led') {
+      this.drawLedLab();
+    } else if (this.config.mode === 'solar') {
+      this.drawSolarLab();
     } else {
       this.drawRectifierCircuit();
     }
@@ -951,5 +1422,322 @@ export class SemiDiagram {
       currentDist -= segmentLen;
     }
     ctx.restore();
+  }
+
+  private drawZenerCircuit(): void {
+    const ctx = this.pc.ctx;
+    const isAC = this.config.zenerInputSourceType === 'ac';
+
+    const sSource = this.pc.toScreen(-3, 0);
+    const sTopLeft = this.pc.toScreen(-3, 1.5);
+    const sTopMid1 = this.pc.toScreen(-2.2, 1.5);
+    const sTopMid2 = this.pc.toScreen(-0.8, 1.5);
+    const sTopZener = this.pc.toScreen(0, 1.5);
+    const sTopRight = this.pc.toScreen(3, 1.5);
+    
+    const sBottomLeft = this.pc.toScreen(-3, -1.5);
+    const sBottomZener = this.pc.toScreen(0, -1.5);
+    const sBottomRight = this.pc.toScreen(3, -1.5);
+
+    // 1. Draw Wires
+    ctx.strokeStyle = this.pc.theme === 'dark' ? '#6b7280' : '#9ca3af';
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    // Source left rail
+    ctx.moveTo(sSource.x, sSource.y - 20);
+    ctx.lineTo(sTopLeft.x, sTopLeft.y);
+    ctx.lineTo(sTopMid1.x, sTopMid1.y);
+    
+    // Resistor to Zener top
+    ctx.moveTo(sTopMid2.x, sTopMid2.y);
+    ctx.lineTo(sTopRight.x, sTopRight.y);
+
+    // Bottom rail
+    ctx.moveTo(sSource.x, sSource.y + 20);
+    ctx.lineTo(sBottomLeft.x, sBottomLeft.y);
+    ctx.lineTo(sBottomRight.x, sBottomRight.y);
+    ctx.stroke();
+
+    // Vertical connections
+    ctx.beginPath();
+    ctx.moveTo(sTopZener.x, sTopZener.y);
+    ctx.lineTo(sTopZener.x, sTopZener.y + 10);
+    ctx.moveTo(sBottomZener.x, sBottomZener.y);
+    ctx.lineTo(sBottomZener.x, sBottomZener.y - 10);
+    
+    ctx.moveTo(sTopRight.x, sTopRight.y);
+    ctx.lineTo(sTopRight.x, sTopRight.y + 15);
+    ctx.moveTo(sBottomRight.x, sBottomRight.y);
+    ctx.lineTo(sBottomRight.x, sBottomRight.y - 15);
+    ctx.stroke();
+
+    // 2. Draw Source
+    if (isAC) {
+      this.drawACSource(sSource.x, sSource.y, 20);
+    } else {
+      // Draw DC battery circle
+      ctx.fillStyle = this.pc.theme === 'dark' ? '#1f2937' : '#e5e7eb';
+      ctx.strokeStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sSource.x, sSource.y, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('+', sSource.x, sSource.y - 8);
+      ctx.fillText('-', sSource.x, sSource.y + 8);
+      
+      ctx.fillStyle = this.pc.theme === 'dark' ? '#9ca3af' : '#4b5563';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText('DC', sSource.x, sSource.y - 25);
+    }
+
+    // 3. Draw Source Resistor Rs
+    this.drawResistor(sTopMid1.x, sTopMid1.y, sTopMid2.x, sTopMid2.y);
+    
+    // Labels for Rs
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#eee' : '#111';
+    ctx.font = '11px Outfit, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Rs = 220 Ω', (sTopMid1.x + sTopMid2.x) / 2, sTopMid1.y - 15);
+
+    // 4. Draw Zener Diode
+    const isZenerActive = Math.abs(this.zenerIZ) > 1e-4;
+    this.drawVerticalZener(sTopZener, sBottomZener, isZenerActive);
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#eee' : '#111';
+    ctx.font = '11px Outfit, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Vz = ${(this.config.zenerVoltage ?? 5.0).toFixed(1)}V`, sTopZener.x + 35, sTopZener.y + 25);
+
+    // 5. Draw Load Resistor RL
+    this.drawResistor(sTopRight.x, sTopRight.y + 15, sBottomRight.x, sBottomRight.y - 15);
+    ctx.fillText(`RL = ${this.config.loadResistance} Ω`, sTopRight.x + 40, (sTopRight.y + sBottomRight.y) / 2);
+
+    // 6. Draw Moving Current Dots
+    const pathSource: { x: number; y: number }[] = [
+      sSource,
+      sTopLeft,
+      sTopMid1,
+      sTopMid2,
+      sTopZener
+    ];
+    const pathZener: { x: number; y: number }[] = [
+      sTopZener,
+      sBottomZener
+    ];
+    const pathLoad: { x: number; y: number }[] = [
+      sTopZener,
+      sTopRight,
+      sBottomRight,
+      sBottomZener
+    ];
+    const pathReturn: { x: number; y: number }[] = [
+      sBottomZener,
+      sBottomLeft,
+      sSource
+    ];
+
+    this.drawDotsAlongPath(ctx, pathSource, this.zenerSourcePhase);
+    this.drawDotsAlongPath(ctx, pathZener, this.zenerDiodePhase);
+    this.drawDotsAlongPath(ctx, pathLoad, this.zenerLoadPhase);
+    this.drawDotsAlongPath(ctx, pathReturn, this.zenerSourcePhase);
+
+    // 7. Text Overlay with branch currents
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#9ca3af' : '#4b5563';
+    ctx.font = '12px Outfit, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Source Current Is: ${(this.zenerIS * 1000).toFixed(1)} mA`, sSource.x - 40, sBottomLeft.y + 40);
+    ctx.fillText(`Zener Current Iz: ${(this.zenerIZ * 1000).toFixed(1)} mA`, sTopZener.x - 60, sBottomLeft.y + 40);
+    ctx.fillText(`Load Current IL: ${(this.zenerIL * 1000).toFixed(1)} mA`, sTopRight.x - 60, sBottomLeft.y + 40);
+  }
+
+  private drawVerticalZener(sTop: { x: number; y: number }, sBot: { x: number; y: number }, active: boolean) {
+    const ctx = this.pc.ctx;
+    const cy = (sTop.y + sBot.y) / 2;
+    const cx = sTop.x;
+
+    ctx.strokeStyle = active ? '#10b981' : '#6b7280';
+    ctx.lineWidth = active ? 3 : 2;
+
+    // Draw leads
+    ctx.beginPath();
+    ctx.moveTo(sTop.x, sTop.y);
+    ctx.lineTo(cx, cy - 10);
+    ctx.moveTo(cx, cy + 10);
+    ctx.lineTo(sBot.x, sBot.y);
+    ctx.stroke();
+
+    // Triangle pointing up (tip at top, base at bottom)
+    const tyTip = cy - 8;
+    const tyBase = cy + 8;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, tyBase);
+    ctx.lineTo(cx + 10, tyBase);
+    ctx.lineTo(cx, tyTip);
+    ctx.closePath();
+    ctx.fillStyle = active ? 'rgba(16, 185, 129, 0.25)' : 'rgba(107, 114, 128, 0.1)';
+    ctx.fill();
+    ctx.stroke();
+
+    // Cathode Bar at tyTip (top) with bent wings
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, tyTip);
+    ctx.lineTo(cx + 10, tyTip);
+    ctx.moveTo(cx - 10, tyTip);
+    ctx.lineTo(cx - 10, tyTip + 5);
+    ctx.moveTo(cx + 10, tyTip);
+    ctx.lineTo(cx + 10, tyTip - 5);
+    ctx.stroke();
+  }
+
+  private drawLedLab(): void {
+    const ctx = this.pc.ctx;
+    
+    // Draw the large PN Junction Lab background
+    this.drawDiodeLab();
+
+    // Dome cover dimensions
+    const pTL = this.pc.toScreen(-4.3, 2.2);
+    const pBR = this.pc.toScreen(4.3, -2.2);
+    const width = pBR.x - pTL.x;
+    
+    const ledColor = this.config.ledColor || 'red';
+    const ledStroke = ledColor === 'blue' ? 'rgba(59, 130, 246, 0.4)' : ledColor === 'green' ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)';
+    const ledFill = ledColor === 'blue' ? 'rgba(59, 130, 246, 0.05)' : ledColor === 'green' ? 'rgba(16, 185, 129, 0.05)' : 'rgba(239, 68, 68, 0.05)';
+
+    const cx = (pTL.x + pBR.x) / 2;
+    const radius = width / 2;
+
+    ctx.save();
+    ctx.strokeStyle = ledStroke;
+    ctx.fillStyle = ledFill;
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, pBR.y);
+    ctx.lineTo(cx - radius, pTL.y + radius);
+    ctx.arc(cx, pTL.y + radius, radius, Math.PI, 0, false);
+    ctx.lineTo(cx + radius, pBR.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Draw photon particles
+    this.photons.forEach(p => {
+      const s = this.pc.toScreen(p.x, p.y);
+      const alpha = Math.max(0, Math.min(1.0, p.life / 1.2));
+      
+      const grad = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, 8);
+      grad.addColorStop(0, `rgba(${p.color}, ${alpha})`);
+      grad.addColorStop(0.5, `rgba(${p.color}, ${alpha * 0.25})`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  private drawSolarLab(): void {
+    const ctx = this.pc.ctx;
+    
+    // Draw the P-N junction base lab
+    this.drawDiodeLab();
+
+    // 1. Draw light rays hitting from the top
+    this.solarRays.forEach(ray => {
+      const s = this.pc.toScreen(ray.x, ray.y);
+      const len = 30;
+
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24'; // Yellow rays
+      ctx.lineWidth = 1.5;
+      
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      for (let i = 0; i <= 15; i++) {
+        const rx = s.x + Math.sin(i * 0.8) * 3;
+        const ry = s.y + (i / 15) * len;
+        ctx.lineTo(rx, ry);
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 2. Draw external circuit wires extending downwards to a load resistor
+    const pTL = this.pc.toScreen(-4, 2);
+    const sLeftContact = this.pc.toScreen(-4, 0);
+    const sRightContact = this.pc.toScreen(4, 0);
+    
+    const sWireL1 = this.pc.toScreen(-4, -2.6);
+    const sResL = this.pc.toScreen(-1.2, -2.6);
+    const sResR = this.pc.toScreen(1.2, -2.6);
+    const sWireR1 = this.pc.toScreen(4, -2.6);
+
+    ctx.strokeStyle = this.pc.theme === 'dark' ? '#6b7280' : '#9ca3af';
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(sLeftContact.x, sLeftContact.y);
+    ctx.lineTo(sWireL1.x, sWireL1.y);
+    ctx.lineTo(sResL.x, sResL.y);
+
+    ctx.moveTo(sRightContact.x, sRightContact.y);
+    ctx.lineTo(sWireR1.x, sWireR1.y);
+    ctx.lineTo(sResR.x, sResR.y);
+    ctx.stroke();
+
+    // Draw external load resistor
+    this.drawResistor(sResL.x, sResL.y, sResR.x, sResR.y);
+    
+    // Labels
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#eee' : '#111';
+    ctx.font = '11px Outfit, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Load Resistor RL = ${this.config.loadResistance} Ω`, (sResL.x + sResR.x) / 2, sResL.y + 20);
+
+    // Draw current dots in external circuit
+    const R_load = this.config.loadResistance ?? 1000;
+    const I = R_load > 0 ? this.vOut / R_load : 0;
+    
+    // External current phase
+    const extCurrentPhase = (this.t * I * 250000) % 22;
+    const pathExt: { x: number; y: number }[] = [
+      sLeftContact,
+      sWireL1,
+      sResL,
+      sResR,
+      sWireR1,
+      sRightContact
+    ];
+    if (I > 1e-4) {
+      this.drawDotsAlongPath(ctx, pathExt, extCurrentPhase);
+    }
+
+    // 3. Draw Solar Cell status readouts at the top
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#fbbf24' : '#d97706';
+    ctx.font = 'bold 12px Outfit, sans-serif';
+    ctx.textAlign = 'center';
+    
+    const lambda = this.config.solarWavelength ?? 550;
+    const isEHPAllowed = lambda <= 620;
+    const statusStr = isEHPAllowed 
+      ? `Light active: Carrier generation OK (λ = ${lambda}nm)` 
+      : `Blocked: Photon energy < Bandgap (λ = ${lambda}nm > 620nm)`;
+    
+    const cx = (pTL.x + this.pc.toScreen(4, 2).x) / 2;
+    ctx.fillText(statusStr, cx, pTL.y - 45);
   }
 }
