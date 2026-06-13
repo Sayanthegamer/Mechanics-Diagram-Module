@@ -51,7 +51,14 @@ Exceptions:
 | Display | 24px | 600 (Semibold) | 1.2 | Main simulator title, large telemetry readouts |
 | Heading | 18px | 600 (Semibold) | 1.2 | Sidebar subheadings, panel titles |
 | Body | 14px | 400 (Regular) | 1.5 | Parameter descriptions, tooltips |
-| Label | 12px | 500 (Medium) | 1.3 | Slider labels, telemetry legends, numeric scales |
+| Label | 12px | 400 (Regular) | 1.3 | Slider labels, telemetry legends, numeric scales |
+
+---
+
+## Visual Hierarchy & Focal Point
+
+- **Primary Visual Anchor:** The interactive schematic viewport/canvas serves as the primary focal point of the interface. It is visually anchored using a solid border in the dominant theme color (`#0c0c0e` / `#f4f5f7`) and takes up the central/left 60-70% of the viewport.
+- **Secondary Anchor:** The sidebar configuration panel and telemetry graphs/plots frame the canvas, using a secondary card background (`rgba(22, 22, 26, 0.75)` / `rgba(255, 255, 255, 0.8)`) to establish a clear hierarchy.
 
 ---
 
