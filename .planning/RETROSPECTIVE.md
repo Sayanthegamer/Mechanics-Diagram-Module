@@ -2,6 +2,39 @@
 
 *A living document updated after each milestone. Lessons feed forward into future planning.*
 
+## Milestone: v8.0 — Semiconductor Electronics & Logic Gates
+
+**Shipped:** 2026-06-14
+**Phases:** 4 | **Plans:** 3 | **Sessions:** 3
+
+### What Was Built
+- PN Junction Diode bias characteristics simulation and Half-wave/Full-wave rectifier circuit simulators.
+- Zener diode voltage regulation simulator, LED color knee shift photon laboratory, and Solar Cell electron-hole generator.
+- BJT common emitter configuration transistor simulation with active charge carrier transport visualization and Input/Output characteristics plots.
+- Interactive logic gates sandbox with custom gate placement, drag-and-drop wiring, topological truth tables, and timing diagrams.
+
+### What Worked
+- Decoupling logic gate evaluation using a tick-based unit-delay solver to gracefully support feedback loops and prevent stack overflows.
+- Reusing standard GraphModule plotting interfaces for diode bias curves, BJT characteristic curves, and logic timing diagrams.
+
+### What Was Inefficient
+- Consolidation of font weights to adhere to the strict typography limits required some minor UI spec restructuring during checks.
+
+### Patterns Established
+- Unit-delay logic solver pattern for topological network execution.
+- Multi-component interactive sandbox layouts utilizing localized state and coordinate translation bounds.
+
+### Key Lessons
+1. Always sanitize user-facing telemetry and UI inputs before printing to diagrams.
+2. High-performance logic sandboxes perform exceptionally well with tick-based evaluation loops rather than pure recursive solvers.
+
+### Cost Observations
+- Model mix: 100% Gemini 3.5 Flash
+- Sessions: 3
+- Notable: Production build passes perfectly on zero-dependency Vite toolchains.
+
+---
+
 ## Milestone: v6.0 — 3D Fields & Projections
 
 **Shipped:** 2026-06-12
@@ -43,12 +76,14 @@
 
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
+| v8.0 | 3 | 4 | Integrated Semiconductor physics modeling and dynamic logic gates topological sandbox |
 | v6.0 | 3 | 2 | Implemented 3D viewport canvas transformations and Marching Squares plane slicing |
 
 ### Cumulative Quality
 
 | Milestone | Tests | Coverage | Zero-Dep Additions |
 |-----------|-------|----------|-------------------|
+| v8.0 | 5 (UAT) | N/A | 0 |
 | v6.0 | manual | N/A | 0 |
 
 ### Top Lessons (Verified Across Milestones)
