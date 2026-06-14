@@ -1,4 +1,4 @@
-export type DiagramType = 'fbd' | 'vector' | 'shm' | 'wave' | 'mechanics' | 'fluids' | 'gravity' | 'thermo' | 'em' | 'circuit' | 'emi' | 'semiconductor';
+export type DiagramType = 'fbd' | 'vector' | 'shm' | 'wave' | 'mechanics' | 'fluids' | 'gravity' | 'thermo' | 'em' | 'circuit' | 'emi' | 'semiconductor' | 'semi-logic';
 
 export interface BaseConfig {
   type: DiagramType;
@@ -279,7 +279,7 @@ export interface EmiConfig extends BaseConfig {
 // ------------------ SEMICONDUCTORS (PN JUNCTION & RECTIFIERS) ------------------
 export interface SemiConfig extends BaseConfig {
   type: 'semiconductor';
-  mode: 'diode' | 'half-wave' | 'full-wave' | 'zener' | 'led' | 'solar';
+  mode: 'diode' | 'half-wave' | 'full-wave' | 'zener' | 'led' | 'solar' | 'bjt';
   biasVoltage: number; // For diode/LED mode: -15V to 5V
   dopingLevel: number; // e.g. 1 to 10
   acFrequency: number; // For rectifiers / Zener AC: 10 to 200 Hz
@@ -292,9 +292,25 @@ export interface SemiConfig extends BaseConfig {
   ledColor?: 'red' | 'green' | 'blue';
   solarLightIntensity?: number; // 0 to 100%
   solarWavelength?: number; // 380 to 750 nm
+  bjtType?: 'npn' | 'pnp';
+  bjtViewMode?: 'lab' | 'schematic';
+  bjtGraphTab?: 'input' | 'output';
+  bjtVBB?: number;
+  bjtVCC?: number;
+  bjtBeta?: number;
 }
 
-export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig | EmiConfig | SemiConfig;
+// ------------------ SEMI-LOGIC SANDBOX (SEMI-LOGIC) ------------------
+export interface SemiLogicConfig extends BaseConfig {
+  type: 'semi-logic';
+  clockFrequency: number; // 0.2 to 5.0 Hz
+  mode: string;
+  showGrid: boolean;
+  nodes?: { id: string; type: string; x: number; y: number; label?: string; output?: boolean }[];
+  wires?: { sourceNodeId: string; targetNodeId: string; targetPinIndex: number }[];
+}
+
+export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig | EmiConfig | SemiConfig | SemiLogicConfig;
 
 
 

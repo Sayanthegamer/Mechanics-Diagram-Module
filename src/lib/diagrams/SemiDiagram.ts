@@ -39,6 +39,16 @@ export class SemiDiagram {
   private pc: PhysicsCanvas;
   private config!: SemiConfig;
 
+  // BJT State
+  public bjtIB: number = 0;
+  public bjtIC: number = 0;
+  public bjtIE: number = 0;
+  public bjtVBE: number = 0;
+  public bjtVCE: number = 0;
+  public bjtBasePhase: number = 0;
+  public bjtCollectorPhase: number = 0;
+  public bjtEmitterPhase: number = 0;
+
   // Diode Lab State
   public particles: Particle[] = [];
   public recombinations: Recombination[] = [];
@@ -130,12 +140,102 @@ export class SemiDiagram {
     this.zenerDiodePhase = 0;
     this.zenerLoadPhase = 0;
 
+    this.bjtIB = 0;
+    this.bjtIC = 0;
+    this.bjtIE = 0;
+    this.bjtVBE = 0;
+    this.bjtVCE = 0;
+    this.bjtBasePhase = 0;
+    this.bjtCollectorPhase = 0;
+    this.bjtEmitterPhase = 0;
+
     this.initializeParticles();
   }
 
   private initializeParticles() {
     this.particles = [];
     const doping = this.config ? this.config.dopingLevel : 5;
+
+    if (this.config && this.config.mode === 'bjt') {
+      const isNPN = (this.config.bjtType ?? 'npn') === 'npn';
+      const emitterMajCount = 60 + doping * 10;
+      const baseMajCount = 15 + doping * 2;
+      const collectorMajCount = 35 + doping * 6;
+      const minCount = 4;
+
+      // Emitter: x in [-4.0, -1.5]
+      // NPN Emitter (N-type): Majority Electrons, Minority Holes
+      // PNP Emitter (P-type): Majority Holes, Minority Electrons
+      const emitterMajType = isNPN ? 'electron' : 'hole';
+      const emitterMinType = isNPN ? 'hole' : 'electron';
+      for (let i = 0; i < emitterMajCount; i++) {
+        this.particles.push({
+          x: -4.0 + Math.random() * 2.5,
+          y: -1.9 + Math.random() * 3.8,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          type: emitterMajType
+        });
+      }
+      for (let i = 0; i < minCount; i++) {
+        this.particles.push({
+          x: -4.0 + Math.random() * 2.5,
+          y: -1.9 + Math.random() * 3.8,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          type: emitterMinType
+        });
+      }
+
+      // Base: x in [-1.5, -0.5]
+      // NPN Base (P-type): Majority Holes, Minority Electrons
+      // PNP Base (N-type): Majority Electrons, Minority Holes
+      const baseMajType = isNPN ? 'hole' : 'electron';
+      const baseMinType = isNPN ? 'electron' : 'hole';
+      for (let i = 0; i < baseMajCount; i++) {
+        this.particles.push({
+          x: -1.5 + Math.random() * 1.0,
+          y: -1.9 + Math.random() * 3.8,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          type: baseMajType
+        });
+      }
+      for (let i = 0; i < minCount; i++) {
+        this.particles.push({
+          x: -1.5 + Math.random() * 1.0,
+          y: -1.9 + Math.random() * 3.8,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          type: baseMinType
+        });
+      }
+
+      // Collector: x in [-0.5, 4.0]
+      // NPN Collector (N-type): Majority Electrons, Minority Holes
+      // PNP Collector (P-type): Majority Holes, Minority Electrons
+      const collectorMajType = isNPN ? 'electron' : 'hole';
+      const collectorMinType = isNPN ? 'hole' : 'electron';
+      for (let i = 0; i < collectorMajCount; i++) {
+        this.particles.push({
+          x: -0.5 + Math.random() * 4.5,
+          y: -1.9 + Math.random() * 3.8,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          type: collectorMajType
+        });
+      }
+      for (let i = 0; i < minCount; i++) {
+        this.particles.push({
+          x: -0.5 + Math.random() * 4.5,
+          y: -1.9 + Math.random() * 3.8,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          type: collectorMinType
+        });
+      }
+      return;
+    }
     
     // Determine carrier density based on doping
     const majorityCount = 40 + doping * 8; // e.g. 48 to 120
@@ -237,6 +337,8 @@ export class SemiDiagram {
       this.stepLed(finalDt);
     } else if (this.config.mode === 'solar') {
       this.stepSolar(finalDt);
+    } else if (this.config.mode === 'bjt') {
+      this.stepBjt(finalDt);
     } else {
       this.stepRectifiers(finalDt);
     }
@@ -662,6 +764,244 @@ export class SemiDiagram {
     }
   }
 
+  public solveBJT(V_BB: number, V_CC: number, beta: number) {
+    const R_B = 10000;  // 10 kΩ Base Resistor
+    const R_C = 1000;   // 1 kΩ Collector Resistor
+    const I_B0 = 1e-10; // Saturation current (A)
+    const V_T = 0.026;  // Thermal voltage (V)
+    const V_A = 100.0;  // Early Voltage (V)
+    const V_sat = 0.1;  // Saturation voltage scale (V)
+
+    // 1. Solve Base circuit: V_BB - I_B * R_B - V_BE = 0
+    let low_vbe = 0;
+    let high_vbe = Math.min(V_BB, 1.2);
+    let V_BE = 0;
+
+    if (V_BB > 0.01) {
+      for (let i = 0; i < 24; i++) {
+        V_BE = (low_vbe + high_vbe) / 2;
+        const I_diode = I_B0 * (Math.exp(V_BE / V_T) - 1);
+        const I_res = (V_BB - V_BE) / R_B;
+        if (I_diode < I_res) {
+          low_vbe = V_BE;
+        } else {
+          high_vbe = V_BE;
+        }
+      }
+    } else {
+      V_BE = V_BB;
+    }
+
+    const I_B_A = (V_BB - V_BE) / R_B;
+    const I_B_mA = I_B_A * 1000;
+
+    // 2. Solve Collector circuit: V_CE = V_CC - I_C * R_C
+    let low_ic = 0;
+    const max_ic = V_CC / R_C;
+    let high_ic = max_ic;
+    let I_C_A = 0;
+
+    if (I_B_mA > 1e-6 && V_CC > 0.01) {
+      for (let i = 0; i < 24; i++) {
+        I_C_A = (low_ic + high_ic) / 2;
+        const V_CE = Math.max(0, V_CC - I_C_A * R_C);
+        const I_model = beta * I_B_A * (1 + V_CE / V_A) * Math.tanh(V_CE / V_sat);
+        if (I_model > I_C_A) {
+          low_ic = I_C_A;
+        } else {
+          high_ic = I_C_A;
+        }
+      }
+    } else {
+      I_C_A = 0;
+    }
+
+    const I_C_mA = I_C_A * 1000;
+    const V_CE = Math.max(0, V_CC - I_C_A * R_C);
+
+    return {
+      I_B: I_B_mA,
+      I_C: I_C_mA,
+      I_E: I_B_mA + I_C_mA,
+      V_BE,
+      V_CE
+    };
+  }
+
+  private stepBjt(dt: number): void {
+    const isNPN = (this.config.bjtType ?? 'npn') === 'npn';
+    const doping = this.config.dopingLevel ?? 5;
+
+    // 1. Solve DC Operating Point
+    const state = this.solveBJT(
+      this.config.bjtVBB ?? 1.5,
+      this.config.bjtVCC ?? 10.0,
+      this.config.bjtBeta ?? 100
+    );
+    this.bjtIB = state.I_B;
+    this.bjtIC = state.I_C;
+    this.bjtIE = state.I_E;
+    this.bjtVBE = state.V_BE;
+    this.bjtVCE = state.V_CE;
+
+    // Scale phases by currents (in mA) for schematic wire animation
+    this.bjtBasePhase += this.bjtIB * 15 * dt;
+    this.bjtCollectorPhase += this.bjtIC * 15 * dt;
+    this.bjtEmitterPhase += this.bjtIE * 15 * dt;
+
+    // 2. Depletion widths
+    const V_bi = 0.7;
+    const W_BE = Math.max(0.05, Math.min(0.4, 0.3 * Math.sqrt(Math.max(0.01, V_bi - this.bjtVBE))));
+    const V_BC = this.bjtVBE - this.bjtVCE;
+    const W_BC = Math.max(0.05, Math.min(1.2, 0.4 * Math.sqrt(Math.max(0.01, V_bi - V_BC))));
+
+    // 3. Recombinations decay
+    this.recombinations = this.recombinations.filter(r => {
+      r.life -= dt;
+      return r.life > 0;
+    });
+
+    // 4. Update carrier particles
+    const recombinationRadius = 0.25;
+
+    // Drift field strengths
+    const fieldBE = this.bjtVBE > 0.1 ? (this.bjtVBE * 3.0) : 0.0;
+    const fieldBC = Math.max(0.1, 1.0 + (this.bjtVCE - this.bjtVBE) * 0.8);
+
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+
+      // Diffusion random walk
+      const thermalScale = Math.max(0.5, 2.5 - doping * 0.1);
+      p.vx += (Math.random() - 0.5) * thermalScale * dt;
+      p.vy += (Math.random() - 0.5) * thermalScale * dt;
+
+      // Drift in BE depletion zone: centered at -1.5, width W_BE
+      if (p.x >= -1.5 - W_BE / 2 && p.x <= -1.5 + W_BE / 2) {
+        if (isNPN) {
+          const accX = p.type === 'electron' ? fieldBE : -fieldBE;
+          p.vx += accX * dt;
+        } else {
+          const accX = p.type === 'hole' ? fieldBE : -fieldBE;
+          p.vx += accX * dt;
+        }
+      }
+
+      // Drift in BC depletion zone: centered at -0.5, width W_BC
+      if (p.x >= -0.5 - W_BC / 2 && p.x <= -0.5 + W_BC / 2) {
+        if (isNPN) {
+          if (p.type === 'electron') {
+            p.vx += fieldBC * dt;
+          }
+        } else {
+          if (p.type === 'hole') {
+            p.vx += fieldBC * dt;
+          }
+        }
+      }
+
+      // Cap speed
+      const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+      const maxSpeed = 4.0;
+      if (speed > maxSpeed) {
+        p.vx = (p.vx / speed) * maxSpeed;
+        p.vy = (p.vy / speed) * maxSpeed;
+      }
+
+      // Move particle
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      // Boundary collisions (y-axis limits)
+      if (p.y < -1.95) { p.y = -1.95; p.vy = -p.vy; }
+      if (p.y > 1.95) { p.y = 1.95; p.vy = -p.vy; }
+
+      // Contact collection / boundary checking on x-axis
+      if (p.x < -3.95) {
+        const allowedExitType = isNPN ? 'electron' : 'hole';
+        if (p.type === allowedExitType) {
+          p.x = -3.95;
+          p.vx = Math.abs(p.vx) * 0.5; // push right
+        } else {
+          p.x = -3.95;
+          p.vx = -p.vx;
+        }
+      } else if (p.x > 3.95) {
+        const allowedExitType = isNPN ? 'electron' : 'hole';
+        if (p.type === allowedExitType) {
+          // Recycle to emitter contact!
+          p.x = -3.95;
+          p.y = -1.9 + Math.random() * 3.8;
+          p.vx = 1.0 + Math.random();
+          p.vy = (Math.random() - 0.5) * 1.5;
+        } else {
+          p.x = 3.95;
+          p.vx = -p.vx;
+        }
+      }
+    }
+
+    // 5. Recombinations inside the Base layer (-1.5 <= x <= -0.5)
+    for (let i = 0; i < this.particles.length; i++) {
+      const p1 = this.particles[i];
+      if (!p1 || p1.x < -1.5 || p1.x > -0.5) continue;
+
+      for (let j = i + 1; j < this.particles.length; j++) {
+        const p2 = this.particles[j];
+        if (!p2 || p2.type === p1.type || p2.x < -1.5 || p2.x > -0.5) continue;
+
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < recombinationRadius) {
+          this.recombinations.push({
+            x: (p1.x + p2.x) / 2,
+            y: (p1.y + p2.y) / 2,
+            life: 0.4
+          });
+
+          this.particles.splice(j, 1);
+          this.particles.splice(i, 1);
+          i--;
+
+          if (isNPN) {
+            this.particles.push({
+              x: -1.5 + Math.random() * 1.0,
+              y: -1.9 + Math.random() * 3.8,
+              vx: (Math.random() - 0.5) * 1.5,
+              vy: (Math.random() - 0.5) * 1.5,
+              type: 'hole'
+            });
+            this.particles.push({
+              x: -4.0 + Math.random() * 2.5,
+              y: -1.9 + Math.random() * 3.8,
+              vx: (Math.random() - 0.5) * 1.5,
+              vy: (Math.random() - 0.5) * 1.5,
+              type: 'electron'
+            });
+          } else {
+            this.particles.push({
+              x: -1.5 + Math.random() * 1.0,
+              y: -1.9 + Math.random() * 3.8,
+              vx: (Math.random() - 0.5) * 1.5,
+              vy: (Math.random() - 0.5) * 1.5,
+              type: 'electron'
+            });
+            this.particles.push({
+              x: -4.0 + Math.random() * 2.5,
+              y: -1.9 + Math.random() * 3.8,
+              vx: (Math.random() - 0.5) * 1.5,
+              vy: (Math.random() - 0.5) * 1.5,
+              type: 'hole'
+            });
+          }
+          break;
+        }
+      }
+    }
+  }
+
   private stepDiode(dt: number): void {
     // Update recombinations
     this.recombinations = this.recombinations.filter(r => {
@@ -866,6 +1206,12 @@ export class SemiDiagram {
       this.drawLedLab();
     } else if (this.config.mode === 'solar') {
       this.drawSolarLab();
+    } else if (this.config.mode === 'bjt') {
+      if ((this.config.bjtViewMode ?? 'lab') === 'lab') {
+        this.drawBjtLab();
+      } else {
+        this.drawBjtSchematic();
+      }
     } else {
       this.drawRectifierCircuit();
     }
@@ -1739,5 +2085,424 @@ export class SemiDiagram {
     
     const cx = (pTL.x + this.pc.toScreen(4, 2).x) / 2;
     ctx.fillText(statusStr, cx, pTL.y - 45);
+  }
+
+  private drawBjtLab(): void {
+    const ctx = this.pc.ctx;
+    const isNPN = (this.config.bjtType ?? 'npn') === 'npn';
+
+    // 1. Calculate depletion widths
+    const V_bi = 0.7;
+    const W_BE = Math.max(0.05, Math.min(0.4, 0.3 * Math.sqrt(Math.max(0.01, V_bi - this.bjtVBE))));
+    const V_BC = this.bjtVBE - this.bjtVCE;
+    const W_BC = Math.max(0.05, Math.min(1.2, 0.4 * Math.sqrt(Math.max(0.01, V_bi - V_BC))));
+
+    // 2. Setup screen coordinates
+    const pTopLeft = this.pc.toScreen(-4, 2);
+    const pBottomRight = this.pc.toScreen(4, -2);
+    const boxW = pBottomRight.x - pTopLeft.x;
+    const boxH = pBottomRight.y - pTopLeft.y;
+
+    const xEmitterRight = this.pc.toScreen(-1.5, 0).x;
+    const xBaseRight = this.pc.toScreen(-0.5, 0).x;
+
+    // Region fills
+    // Emitter (left: -4.0 to -1.5)
+    ctx.fillStyle = isNPN ? 'rgba(6, 182, 212, 0.12)' : 'rgba(249, 115, 22, 0.12)';
+    ctx.fillRect(pTopLeft.x, pTopLeft.y, xEmitterRight - pTopLeft.x, boxH);
+
+    // Base (middle: -1.5 to -0.5)
+    ctx.fillStyle = isNPN ? 'rgba(249, 115, 22, 0.12)' : 'rgba(6, 182, 212, 0.12)';
+    ctx.fillRect(xEmitterRight, pTopLeft.y, xBaseRight - xEmitterRight, boxH);
+
+    // Collector (right: -0.5 to 4.0)
+    ctx.fillStyle = isNPN ? 'rgba(6, 182, 212, 0.12)' : 'rgba(249, 115, 22, 0.12)';
+    ctx.fillRect(xBaseRight, pTopLeft.y, pBottomRight.x - xBaseRight, boxH);
+
+    // Depletion regions overlays
+    // BE depletion zone centered at -1.5
+    const xBEL = this.pc.toScreen(-1.5 - W_BE / 2, 0).x;
+    const xBER = this.pc.toScreen(-1.5 + W_BE / 2, 0).x;
+    ctx.fillStyle = 'rgba(107, 114, 128, 0.28)';
+    ctx.fillRect(xBEL, pTopLeft.y, xBER - xBEL, boxH);
+
+    // BC depletion zone centered at -0.5
+    const xBCL = this.pc.toScreen(-0.5 - W_BC / 2, 0).x;
+    const xBCR = this.pc.toScreen(-0.5 + W_BC / 2, 0).x;
+    ctx.fillRect(xBCL, pTopLeft.y, xBCR - xBCL, boxH);
+
+    // Draw region interface lines and boundaries
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(xBEL, pTopLeft.y); ctx.lineTo(xBEL, pBottomRight.y);
+    ctx.moveTo(xBER, pTopLeft.y); ctx.lineTo(xBER, pBottomRight.y);
+    ctx.moveTo(xBCL, pTopLeft.y); ctx.lineTo(xBCL, pBottomRight.y);
+    ctx.moveTo(xBCR, pTopLeft.y); ctx.lineTo(xBCR, pBottomRight.y);
+    ctx.stroke();
+
+    // Interface midlines (junctions)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(xEmitterRight, pTopLeft.y); ctx.lineTo(xEmitterRight, pBottomRight.y);
+    ctx.moveTo(xBaseRight, pTopLeft.y); ctx.lineTo(xBaseRight, pBottomRight.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3. Draw Mobile Charge Carriers (Particles)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    this.particles.forEach(p => {
+      const s = this.pc.toScreen(p.x, p.y);
+      ctx.fillStyle = p.type === 'hole' ? '#f97316' : '#06b6d4'; // Holes orange-red, Electrons cyan-blue
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Add sign inside carriers
+      ctx.fillStyle = '#fff';
+      ctx.font = '8px monospace';
+      ctx.fillText(p.type === 'hole' ? '+' : '-', s.x, s.y);
+    });
+
+    // 4. Draw fading recombination flashes
+    this.recombinations.forEach(r => {
+      const s = this.pc.toScreen(r.x, r.y);
+      const alpha = r.life / 0.4;
+      const grad = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, 16);
+      grad.addColorStop(0, `rgba(254, 240, 138, ${alpha})`); // Soft yellow
+      grad.addColorStop(0.5, `rgba(234, 179, 8, ${alpha * 0.4})`); // Amber
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 16, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 5. Outer border
+    ctx.strokeStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(pTopLeft.x, pTopLeft.y, boxW, boxH);
+
+    // 6. Draw terminals
+    ctx.strokeStyle = this.pc.theme === 'dark' ? '#eee' : '#333';
+    ctx.lineWidth = 2.5;
+    
+    // Left Emitter terminal
+    ctx.beginPath();
+    ctx.moveTo(pTopLeft.x, (pTopLeft.y + pBottomRight.y) / 2);
+    ctx.lineTo(pTopLeft.x - 40, (pTopLeft.y + pBottomRight.y) / 2);
+    // Right Collector terminal
+    ctx.moveTo(pBottomRight.x, (pTopLeft.y + pBottomRight.y) / 2);
+    ctx.lineTo(pBottomRight.x + 40, (pTopLeft.y + pBottomRight.y) / 2);
+    // Bottom Base terminal (at x = -1.0)
+    const xBaseMid = this.pc.toScreen(-1.0, 0).x;
+    ctx.moveTo(xBaseMid, pBottomRight.y);
+    ctx.lineTo(xBaseMid, pBottomRight.y + 40);
+    ctx.stroke();
+
+    // Labels
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+    ctx.font = 'bold 13px Outfit, sans-serif';
+    ctx.fillText('EMITTER (' + (isNPN ? 'N' : 'P') + ')', pTopLeft.x + 50, pTopLeft.y - 15);
+    ctx.fillText('BASE (' + (isNPN ? 'P' : 'N') + ')', xBaseMid, pTopLeft.y - 15);
+    ctx.fillText('COLLECTOR (' + (isNPN ? 'N' : 'P') + ')', pBottomRight.x - 50, pTopLeft.y - 15);
+
+    // 7. Telemetry overlay text on screen
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#38bdf8' : '#0284c7';
+    ctx.font = 'bold 12px Outfit, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Ib = ${this.bjtIB.toFixed(4)} mA`, pTopLeft.x - 35, (pTopLeft.y + pBottomRight.y) / 2 - 12);
+    ctx.fillText(`Ic = ${this.bjtIC.toFixed(2)} mA`, pBottomRight.x + 5, (pTopLeft.y + pBottomRight.y) / 2 - 12);
+    
+    ctx.textAlign = 'center';
+    ctx.fillText(`Ie = ${this.bjtIE.toFixed(2)} mA`, xBaseMid, pBottomRight.y + 55);
+
+    // Add status text or configuration info below
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#9ca3af' : '#4b5563';
+    ctx.font = '13px Outfit, sans-serif';
+    ctx.fillText(
+      `${isNPN ? 'NPN' : 'PNP'} BJT in Common Emitter (Vbe = ${this.bjtVBE.toFixed(3)}V, Vce = ${this.bjtVCE.toFixed(2)}V)`,
+      (pTopLeft.x + pBottomRight.x) / 2,
+      pBottomRight.y + 80
+    );
+  }
+
+  private drawBjtSchematic(): void {
+    const ctx = this.pc.ctx;
+    const isNPN = (this.config.bjtType ?? 'npn') === 'npn';
+
+    // Transistor center
+    const sCenter = this.pc.toScreen(0.0, 0.4);
+    
+    // Wire corners & connection endpoints
+    const sGndL = this.pc.toScreen(-2.6, -1.5);
+    const sGndR = this.pc.toScreen(1.8, -1.5);
+    const sGndMid = this.pc.toScreen(0.5, -1.5);
+
+    const sVbbPos = this.pc.toScreen(-2.6, -0.5);
+    const sVbbNeg = this.pc.toScreen(-2.6, -1.1);
+    const sVbbMid = this.pc.toScreen(-2.6, -0.8);
+    const sBaseCorner = this.pc.toScreen(-2.6, 0.4);
+    const sRbLeft = this.pc.toScreen(-2.5, 0.4);
+    const sRbRight = this.pc.toScreen(-1.3, 0.4);
+
+    const sVccPos = this.pc.toScreen(1.8, -0.5);
+    const sVccNeg = this.pc.toScreen(1.8, -1.1);
+    const sVccMid = this.pc.toScreen(1.8, -0.8);
+    const sRcTop = this.pc.toScreen(1.8, 1.5);
+    const sRcBottom = this.pc.toScreen(1.8, 0.7);
+    const sRcTopCorner = this.pc.toScreen(1.8, 1.8);
+    
+    const ex = sCenter.x + 12;
+    const cyTop = sCenter.y - 36;
+    const eyBottom = sCenter.y + 36;
+
+    // 1. Draw Wires
+    ctx.strokeStyle = this.pc.theme === 'dark' ? '#6b7280' : '#9ca3af';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    
+    // Base loop wires
+    ctx.moveTo(sCenter.x - 36, sCenter.y);
+    ctx.lineTo(sRbRight.x, sRbRight.y);
+    ctx.moveTo(sRbLeft.x, sRbLeft.y);
+    ctx.lineTo(sBaseCorner.x, sBaseCorner.y);
+    ctx.lineTo(sVbbPos.x, sVbbPos.y);
+    ctx.moveTo(sVbbNeg.x, sVbbNeg.y);
+    ctx.lineTo(sGndL.x, sGndL.y);
+    
+    // Collector loop wires
+    ctx.moveTo(ex, cyTop);
+    ctx.lineTo(ex, sRcTopCorner.y);
+    ctx.lineTo(sRcTopCorner.x, sRcTopCorner.y);
+    ctx.lineTo(sRcTop.x, sRcTop.y);
+    
+    ctx.moveTo(sRcBottom.x, sRcBottom.y);
+    ctx.lineTo(sVccPos.x, sVccPos.y);
+    ctx.moveTo(sVccNeg.x, sVccNeg.y);
+    ctx.lineTo(sGndR.x, sGndR.y);
+    
+    // Emitter loop wires
+    ctx.moveTo(ex, eyBottom);
+    ctx.lineTo(ex, sGndMid.y);
+    
+    // Ground horizontal rail
+    ctx.moveTo(sGndL.x, sGndL.y);
+    ctx.lineTo(sGndR.x, sGndR.y);
+    ctx.stroke();
+
+    // 2. Draw ground symbol at sGndMid
+    ctx.strokeStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(sGndMid.x - 12, sGndMid.y);
+    ctx.lineTo(sGndMid.x + 12, sGndMid.y);
+    ctx.moveTo(sGndMid.x - 8, sGndMid.y + 4);
+    ctx.lineTo(sGndMid.x + 8, sGndMid.y + 4);
+    ctx.moveTo(sGndMid.x - 4, sGndMid.y + 8);
+    ctx.lineTo(sGndMid.x + 4, sGndMid.y + 8);
+    ctx.stroke();
+
+    // 3. Draw Resistors
+    this.drawResistor(sRbLeft.x, sRbLeft.y, sRbRight.x, sRbRight.y);
+    this.drawResistor(sRcTop.x, sRcTop.y, sRcBottom.x, sRcBottom.y);
+
+    // Labels for Resistors
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#9ca3af' : '#4b5563';
+    ctx.font = '12px Outfit, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('RB = 10 kΩ', (sRbLeft.x + sRbRight.x) / 2, sRbLeft.y - 12);
+    ctx.fillText('RC = 1 kΩ', sRcTop.x + 40, (sRcTop.y + sRcBottom.y) / 2);
+
+    // 4. Draw Batteries
+    this.drawDCDatSource(sVbbMid.x, sVbbMid.y, `VBB = ${(this.config.bjtVBB ?? 1.5).toFixed(1)} V`);
+    this.drawDCDatSource(sVccMid.x, sVccMid.y, `VCC = ${(this.config.bjtVCC ?? 10.0).toFixed(1)} V`);
+
+    // 5. Draw BJT Transistor Symbol
+    this.drawBjtSymbol(0.0, 0.4, isNPN);
+
+    // 6. Draw conventional current dots on wires
+    let pathBase = [ sVbbPos, sBaseCorner, sRbLeft, sRbRight, { x: sCenter.x - 36, y: sCenter.y } ];
+    let pathColl = [ sVccPos, sRcBottom, sRcTop, sRcTopCorner, { x: ex, y: sRcTopCorner.y }, { x: ex, y: cyTop } ];
+    let pathEmit = [ { x: ex, y: eyBottom }, sGndMid ];
+    let pathBaseReturn = [ sGndMid, sGndL, sVbbNeg ];
+    let pathCollReturn = [ sGndMid, sGndR, sVccNeg ];
+
+    if (!isNPN) {
+      pathBase.reverse();
+      pathColl.reverse();
+      pathEmit.reverse();
+      pathBaseReturn.reverse();
+      pathCollReturn.reverse();
+    }
+
+    const yellowColor = '#eab308';
+    this.drawCurrentDots(pathBase, this.bjtBasePhase, this.bjtIB, yellowColor);
+    this.drawCurrentDots(pathColl, this.bjtCollectorPhase, this.bjtIC, yellowColor);
+    this.drawCurrentDots(pathEmit, this.bjtEmitterPhase, this.bjtIE, yellowColor);
+    this.drawCurrentDots(pathBaseReturn, this.bjtBasePhase, this.bjtIB, yellowColor);
+    this.drawCurrentDots(pathCollReturn, this.bjtCollectorPhase, this.bjtIC, yellowColor);
+
+    // 7. Telemetry overlay text on screen
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#38bdf8' : '#0284c7';
+    ctx.font = 'bold 12px Outfit, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Ib = ${this.bjtIB.toFixed(4)} mA`, sCenter.x - 120, sCenter.y - 12);
+    ctx.fillText(`Ic = ${this.bjtIC.toFixed(2)} mA`, sCenter.x + 60, sCenter.y - 65);
+    ctx.fillText(`Ie = ${this.bjtIE.toFixed(2)} mA`, sCenter.x + 60, sCenter.y + 65);
+
+    // Status / Labels
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#9ca3af' : '#4b5563';
+    ctx.font = '13px Outfit, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      `Common Emitter Schematic View (${isNPN ? 'NPN' : 'PNP'})`,
+      sCenter.x,
+      sGndMid.y + 50
+    );
+  }
+
+  private drawBjtSymbol(x: number, y: number, isNPN: boolean): void {
+    const ctx = this.pc.ctx;
+    const center = this.pc.toScreen(x, y);
+    const r = 36; // Circle radius in pixels
+    
+    // Draw transistor circle
+    ctx.strokeStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // Base bar
+    const bx = center.x - 10;
+    ctx.beginPath();
+    ctx.moveTo(bx, center.y - 18);
+    ctx.lineTo(bx, center.y + 18);
+    ctx.stroke();
+    
+    // Base contact wire
+    ctx.beginPath();
+    ctx.moveTo(bx, center.y);
+    ctx.lineTo(center.x - r, center.y);
+    ctx.stroke();
+    
+    // Collector diagonal
+    const cy = center.y - 8;
+    const cEndX = center.x + 12;
+    const cEndY = center.y - 20;
+    ctx.beginPath();
+    ctx.moveTo(bx, cy);
+    ctx.lineTo(cEndX, cEndY);
+    ctx.lineTo(cEndX, center.y - r);
+    ctx.stroke();
+    
+    // Emitter diagonal
+    const ey = center.y + 8;
+    const eEndX = center.x + 12;
+    const eEndY = center.y + 20;
+    ctx.beginPath();
+    ctx.moveTo(bx, ey);
+    ctx.lineTo(eEndX, eEndY);
+    ctx.lineTo(eEndX, center.y + r);
+    ctx.stroke();
+    
+    // Draw Emitter arrow
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+    const arrowLen = 8;
+    const dx = eEndX - bx;
+    const dy = eEndY - ey;
+    const angle = Math.atan2(dy, dx);
+    
+    if (isNPN) {
+      ctx.save();
+      ctx.translate(eEndX - dx * 0.2, eEndY - dy * 0.2);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-arrowLen, -4);
+      ctx.lineTo(-arrowLen, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.translate(bx + dx * 0.4, ey + dy * 0.4);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(arrowLen, -4);
+      ctx.lineTo(arrowLen, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  private drawDCDatSource(x: number, y: number, label: string): void {
+    const ctx = this.pc.ctx;
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#1f2937' : '#e5e7eb';
+    ctx.strokeStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#fff' : '#000';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('+', x, y - 6);
+    ctx.fillText('-', x, y + 6);
+    
+    ctx.font = '11px Outfit, sans-serif';
+    ctx.fillStyle = this.pc.theme === 'dark' ? '#9ca3af' : '#4b5563';
+    ctx.fillText(label, x - 40, y);
+  }
+
+  private drawCurrentDots(path: { x: number; y: number }[], phase: number, current: number, color: string): void {
+    const ctx = this.pc.ctx;
+    if (current < 1e-4) return;
+
+    // Build segments
+    let totalLength = 0;
+    const segments: { p1: { x: number; y: number }, p2: { x: number; y: number }, length: number }[] = [];
+    for (let i = 0; i < path.length - 1; i++) {
+      const p1 = path[i];
+      const p2 = path[i + 1];
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.sqrt(dx * dx + dy * dy);
+      segments.push({ p1, p2, length: len });
+      totalLength += len;
+    }
+
+    const dotSpacing = 28;
+    const dotCount = Math.floor(totalLength / dotSpacing);
+    ctx.fillStyle = color;
+    
+    const p = (isNaN(phase) || !isFinite(phase)) ? 0 : phase;
+
+    for (let i = 0; i < dotCount; i++) {
+      const offset = (i * dotSpacing + p) % totalLength;
+      
+      let accumulated = 0;
+      for (const seg of segments) {
+        if (offset >= accumulated && offset <= accumulated + seg.length) {
+          const t = (offset - accumulated) / seg.length;
+          const x = seg.p1.x + t * (seg.p2.x - seg.p1.x);
+          const y = seg.p1.y + t * (seg.p2.y - seg.p1.y);
+          
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        accumulated += seg.length;
+      }
+    }
   }
 }

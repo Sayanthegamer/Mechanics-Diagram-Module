@@ -17,6 +17,10 @@ import type { GraphMode } from './lib/diagrams/GraphModule';
 import { Circuit } from './lib/diagrams/circuit/circuit';
 import { deserializeCircuit } from './lib/diagrams/circuit/serialization';
 import { CircuitDiagram } from './lib/diagrams/CircuitDiagram';
+import { SemiLogicDiagram } from './lib/diagrams/SemiLogicDiagram';
+import { LogicNode, LogicWire } from './lib/logic/LogicSimulation';
+import type { NodeType } from './lib/logic/LogicSimulation';
+import type { SemiLogicConfig } from './lib/types';
 
 
 // --- Preset Configurations ---
@@ -783,6 +787,122 @@ const PRESETS: Record<string, PhysicsConfig> = {
     showGrid: true,
     solarLightIntensity: 50,
     solarWavelength: 550
+  },
+  'semi-bjt': {
+    type: 'semiconductor',
+    mode: 'bjt',
+    biasVoltage: 0.0,
+    dopingLevel: 5,
+    acFrequency: 50,
+    loadResistance: 1000,
+    filterCapacitance: 100,
+    showGrid: true,
+    bjtType: 'npn',
+    bjtViewMode: 'lab',
+    bjtGraphTab: 'input',
+    bjtVBB: 1.5,
+    bjtVCC: 10.0,
+    bjtBeta: 100
+  },
+  'semi-logic-gates': {
+    type: 'semi-logic',
+    mode: 'basic-gates',
+    clockFrequency: 1.0,
+    showGrid: true,
+    nodes: [
+      { id: 'sw_a', type: 'SWITCH', x: -100, y: -60, label: 'A' },
+      { id: 'sw_b', type: 'SWITCH', x: -100, y: 60, label: 'B' },
+      { id: 'gate_and', type: 'AND', x: 0, y: -60 },
+      { id: 'gate_or', type: 'OR', x: 0, y: 0 },
+      { id: 'gate_not', type: 'NOT', x: 0, y: 60 },
+      { id: 'bulb_y1', type: 'BULB', x: 100, y: -60, label: 'Y1 (AND)' },
+      { id: 'bulb_y2', type: 'BULB', x: 100, y: 0, label: 'Y2 (OR)' },
+      { id: 'bulb_y3', type: 'BULB', x: 100, y: 60, label: 'Y3 (NOT)' }
+    ],
+    wires: [
+      { sourceNodeId: 'sw_a', targetNodeId: 'gate_and', targetPinIndex: 0 },
+      { sourceNodeId: 'sw_b', targetNodeId: 'gate_and', targetPinIndex: 1 },
+      { sourceNodeId: 'sw_a', targetNodeId: 'gate_or', targetPinIndex: 0 },
+      { sourceNodeId: 'sw_b', targetNodeId: 'gate_or', targetPinIndex: 1 },
+      { sourceNodeId: 'sw_a', targetNodeId: 'gate_not', targetPinIndex: 0 },
+      { sourceNodeId: 'gate_and', targetNodeId: 'bulb_y1', targetPinIndex: 0 },
+      { sourceNodeId: 'gate_or', targetNodeId: 'bulb_y2', targetPinIndex: 0 },
+      { sourceNodeId: 'gate_not', targetNodeId: 'bulb_y3', targetPinIndex: 0 }
+    ]
+  },
+  'semi-logic-adder': {
+    type: 'semi-logic',
+    mode: 'half-adder',
+    clockFrequency: 1.0,
+    showGrid: true,
+    nodes: [
+      { id: 'sw_a', type: 'SWITCH', x: -120, y: -40, label: 'A' },
+      { id: 'sw_b', type: 'SWITCH', x: -120, y: 40, label: 'B' },
+      { id: 'gate_xor', type: 'XOR', x: 0, y: -40 },
+      { id: 'gate_and', type: 'AND', x: 0, y: 40 },
+      { id: 'bulb_sum', type: 'BULB', x: 120, y: -40, label: 'SUM' },
+      { id: 'bulb_carry', type: 'BULB', x: 120, y: 40, label: 'CARRY' }
+    ],
+    wires: [
+      { sourceNodeId: 'sw_a', targetNodeId: 'gate_xor', targetPinIndex: 0 },
+      { sourceNodeId: 'sw_b', targetNodeId: 'gate_xor', targetPinIndex: 1 },
+      { sourceNodeId: 'sw_a', targetNodeId: 'gate_and', targetPinIndex: 0 },
+      { sourceNodeId: 'sw_b', targetNodeId: 'gate_and', targetPinIndex: 1 },
+      { sourceNodeId: 'gate_xor', targetNodeId: 'bulb_sum', targetPinIndex: 0 },
+      { sourceNodeId: 'gate_and', targetNodeId: 'bulb_carry', targetPinIndex: 0 }
+    ]
+  },
+  'semi-logic-latch': {
+    type: 'semi-logic',
+    mode: 'sr-latch',
+    clockFrequency: 1.0,
+    showGrid: true,
+    nodes: [
+      { id: 'sw_s', type: 'SWITCH', x: -120, y: -50, label: 'SET' },
+      { id: 'sw_r', type: 'SWITCH', x: -120, y: 50, label: 'RESET' },
+      { id: 'gate_nor1', type: 'NOR', x: 0, y: -30, output: true },
+      { id: 'gate_nor2', type: 'NOR', x: 0, y: 30 },
+      { id: 'bulb_q', type: 'BULB', x: 120, y: -30, label: 'Q' },
+      { id: 'bulb_qbar', type: 'BULB', x: 120, y: 30, label: 'Q_BAR' }
+    ],
+    wires: [
+      { sourceNodeId: 'sw_r', targetNodeId: 'gate_nor1', targetPinIndex: 0 },
+      { sourceNodeId: 'sw_s', targetNodeId: 'gate_nor2', targetPinIndex: 1 },
+      { sourceNodeId: 'gate_nor1', targetNodeId: 'gate_nor2', targetPinIndex: 0 },
+      { sourceNodeId: 'gate_nor2', targetNodeId: 'gate_nor1', targetPinIndex: 1 },
+      { sourceNodeId: 'gate_nor1', targetNodeId: 'bulb_q', targetPinIndex: 0 },
+      { sourceNodeId: 'gate_nor2', targetNodeId: 'bulb_qbar', targetPinIndex: 0 }
+    ]
+  },
+  'semi-logic-majority': {
+    type: 'semi-logic',
+    mode: 'majority-vote',
+    clockFrequency: 1.0,
+    showGrid: true,
+    nodes: [
+      { id: 'sw_a', type: 'SWITCH', x: -120, y: -60, label: 'A' },
+      { id: 'sw_b', type: 'SWITCH', x: -120, y: 0, label: 'B' },
+      { id: 'sw_c', type: 'SWITCH', x: -120, y: 60, label: 'C' },
+      { id: 'gate_and1', type: 'AND', x: -20, y: -60 },
+      { id: 'gate_and2', type: 'AND', x: -20, y: 0 },
+      { id: 'gate_and3', type: 'AND', x: -20, y: 60 },
+      { id: 'gate_or1', type: 'OR', x: 60, y: -30 },
+      { id: 'gate_or2', type: 'OR', x: 130, y: 0 },
+      { id: 'bulb_out', type: 'BULB', x: 200, y: 0, label: 'OUTPUT' }
+    ],
+    wires: [
+      { sourceNodeId: 'sw_a', targetNodeId: 'gate_and1', targetPinIndex: 0 },
+      { sourceNodeId: 'sw_b', targetNodeId: 'gate_and1', targetPinIndex: 1 },
+      { sourceNodeId: 'sw_b', targetNodeId: 'gate_and2', targetPinIndex: 0 },
+      { sourceNodeId: 'sw_c', targetNodeId: 'gate_and2', targetPinIndex: 1 },
+      { sourceNodeId: 'sw_a', targetNodeId: 'gate_and3', targetPinIndex: 0 },
+      { sourceNodeId: 'sw_c', targetNodeId: 'gate_and3', targetPinIndex: 1 },
+      { sourceNodeId: 'gate_and1', targetNodeId: 'gate_or1', targetPinIndex: 0 },
+      { sourceNodeId: 'gate_and2', targetNodeId: 'gate_or1', targetPinIndex: 1 },
+      { sourceNodeId: 'gate_or1', targetNodeId: 'gate_or2', targetPinIndex: 0 },
+      { sourceNodeId: 'gate_and3', targetNodeId: 'gate_or2', targetPinIndex: 1 },
+      { sourceNodeId: 'gate_or2', targetNodeId: 'bulb_out', targetPinIndex: 0 }
+    ]
   }
 };
 
@@ -815,6 +935,9 @@ let semiDiagram: SemiDiagram;
 let selectedChargeId: string | null = null;
 let circuitEngine: Circuit;
 let circuitDiagram: CircuitDiagram;
+let semiLogicDiagram: SemiLogicDiagram;
+let logicHistory: { t: number; values: Record<string, boolean> }[] = [];
+let logicTime = 0;
 let lastCircuitSwitchToggleTime = 0;
 let circuitHistory: {
   t: number;
@@ -873,6 +996,7 @@ function init() {
   circuitEngine = new Circuit();
   circuitDiagram = new CircuitDiagram(pc);
   circuitDiagram.setCircuit(circuitEngine);
+  semiLogicDiagram = new SemiLogicDiagram(pc);
 
 
   // Load initial preset
@@ -905,6 +1029,62 @@ function init() {
     }
   }, { passive: false });
 
+  // --- Logic Sandbox Drag & Drop / Button Listeners ---
+  const toolboxItems = document.querySelectorAll('.toolbox-item');
+  toolboxItems.forEach(item => {
+    item.addEventListener('dragstart', (e) => {
+      const dragEvent = e as DragEvent;
+      if (dragEvent.dataTransfer) {
+        const type = item.getAttribute('data-type') || '';
+        dragEvent.dataTransfer.setData('text/plain', type);
+        dragEvent.dataTransfer.effectAllowed = 'copy';
+      }
+    });
+  });
+
+  pCanvas.addEventListener('dragover', (e) => {
+    if (activeConfig.type === 'semi-logic') {
+      e.preventDefault();
+      const dragEvent = e as DragEvent;
+      if (dragEvent.dataTransfer) {
+        dragEvent.dataTransfer.dropEffect = 'copy';
+      }
+    }
+  });
+
+  pCanvas.addEventListener('drop', (e) => {
+    if (activeConfig.type === 'semi-logic') {
+      e.preventDefault();
+      const dragEvent = e as DragEvent;
+      if (dragEvent.dataTransfer) {
+        const type = dragEvent.dataTransfer.getData('text/plain') as NodeType;
+        const rect = pCanvas.getBoundingClientRect();
+        const sx = dragEvent.clientX - rect.left;
+        const sy = dragEvent.clientY - rect.top;
+        semiLogicDiagram.handleDrop(type, sx, sy);
+        refreshLogicSandbox();
+      }
+    }
+  });
+
+  document.getElementById('btn-logic-delete')?.addEventListener('click', () => {
+    if (activeConfig.type === 'semi-logic') {
+      const deleted = semiLogicDiagram.deleteSelected();
+      if (deleted) {
+        refreshLogicSandbox();
+      }
+    }
+  });
+
+  document.getElementById('btn-logic-clear')?.addEventListener('click', () => {
+    if (activeConfig.type === 'semi-logic') {
+      if (confirm('Clear Workspace: Are you sure you want to delete all components on the canvas?')) {
+        semiLogicDiagram.sim.clear();
+        refreshLogicSandbox();
+      }
+    }
+  });
+
   pCanvas.addEventListener('touchstart', (e) => {
     if (e.touches.length > 0) {
       handleInteractionStart(e.touches[0].clientX, e.touches[0].clientY);
@@ -935,6 +1115,14 @@ function init() {
       cyclePreset(1);
     } else if (e.code === 'BracketLeft') {
       cyclePreset(-1);
+    }
+    if (activeConfig.type === 'semi-logic') {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const deleted = semiLogicDiagram.deleteSelected();
+        if (deleted) {
+          refreshLogicSandbox();
+        }
+      }
     }
   });
 
@@ -1196,6 +1384,14 @@ function handleInteractionStart(clientX: number, clientY: number) {
     lastPanY = clientY;
     selectedChargeId = null;
     applyConfig(activeConfig);
+  } else if (activeConfig.type === 'semi-logic') {
+    const handled = semiLogicDiagram.handleMouseDown(sx, sy);
+    if (handled) {
+      isDragging = true;
+      dragTarget = 'semi-logic';
+      refreshLogicSandbox();
+      return;
+    }
   } else if (activeConfig.type === 'circuit') {
     // Perform hit testing on schematic components
     let closestElm: any = null;
@@ -1278,6 +1474,9 @@ function handleInteractionMove(clientX: number, clientY: number) {
           valueSpan.textContent = semiDiagram.getBiasVoltage().toFixed(2);
         }
       }
+    } else if (dragTarget === 'semi-logic') {
+      semiLogicDiagram.handleMouseMove(sx, sy);
+      refreshLogicSandbox();
     } else if (dragTarget === 'rotate-camera') {
       const dx = clientX - lastPanX;
       const dy = clientY - lastPanY;
@@ -1520,6 +1719,11 @@ function handleInteractionMove(clientX: number, clientY: number) {
       const tipScreen = emDiagram.project(tipX, tipY, 0);
       const distTip = Math.sqrt((sx - tipScreen.x) * (sx - tipScreen.x) + (sy - tipScreen.y) * (sy - tipScreen.y));
       if (distTip < 20) hover = true;
+    } else if (activeConfig.type === 'semi-logic') {
+      semiLogicDiagram.handleMouseMove(sx, sy);
+      if (semiLogicDiagram.hoveredNodeId || semiLogicDiagram.hoveredWire) {
+        hover = true;
+      }
     }
     pc.canvas.style.cursor = hover ? 'grab' : 'default';
   }
@@ -1538,6 +1742,12 @@ function handleInteractionEnd() {
     }
     if (activeConfig.type === 'semiconductor') {
       semiDiagram.handleDragEnd();
+    }
+    if (activeConfig.type === 'semi-logic') {
+      const mx = semiLogicDiagram.mousePos?.x ?? 0;
+      const my = semiLogicDiagram.mousePos?.y ?? 0;
+      semiLogicDiagram.handleMouseUp(mx, my);
+      refreshLogicSandbox();
     }
   }
 }
@@ -1576,6 +1786,16 @@ function loadPreset(name: string) {
 
 // --- Apply Config to Active Diagrams ---
 function applyConfig(config: PhysicsConfig) {
+  // Clear any existing BJT tabs container from previous modes
+  const bjtTabsExist = document.getElementById('bjt-tabs');
+  if (bjtTabsExist) {
+    bjtTabsExist.remove();
+  }
+
+  // Hide Logic Sandbox Cards by default
+  document.getElementById('logic-toolbox-card')?.classList.add('hidden');
+  document.getElementById('logic-truth-table-card')?.classList.add('hidden');
+
   // Sync text editor
   codeEditor.value = JSON.stringify(config, null, 2);
   codeEditor.classList.remove('error-highlight');
@@ -1694,10 +1914,72 @@ function applyConfig(config: PhysicsConfig) {
     } else if (config.mode === 'solar') {
       graphModule.mode = 'diode-iv';
       graphTitle.innerText = 'Real-Time Graph: SOLAR CELL IV CHARACTERISTIC (QUADRANT IV)';
+    } else if (config.mode === 'bjt') {
+      graphModule.mode = 'diode-iv';
+      if ((config.bjtGraphTab ?? 'input') === 'input') {
+        graphTitle.innerText = 'Real-Time Graph: BJT INPUT CHARACTERISTICS (Ib vs Vbe)';
+      } else {
+        graphTitle.innerText = 'Real-Time Graph: BJT OUTPUT CHARACTERISTICS (Ic vs Vce)';
+      }
+
+      // Inject BJT tabs container in graph-card header
+      const graphHeader = document.querySelector('#graph-card .canvas-header');
+      if (graphHeader) {
+        const tabsContainer = document.createElement('div');
+        tabsContainer.id = 'bjt-tabs';
+        tabsContainer.style.display = 'flex';
+        tabsContainer.style.gap = '8px';
+        tabsContainer.style.marginLeft = 'auto';
+
+        const btnInput = document.createElement('button');
+        btnInput.className = 'tab-btn' + ((config.bjtGraphTab ?? 'input') === 'input' ? ' active' : '');
+        btnInput.innerText = 'Input Characteristics';
+        btnInput.style.padding = '4px 10px';
+        btnInput.style.fontSize = '11px';
+        btnInput.style.borderRadius = '4px';
+        btnInput.style.cursor = 'pointer';
+        btnInput.style.border = 'none';
+        btnInput.style.background = (config.bjtGraphTab ?? 'input') === 'input' ? '#6366f1' : '#374151';
+        btnInput.style.color = '#fff';
+
+        const btnOutput = document.createElement('button');
+        btnOutput.className = 'tab-btn' + ((config.bjtGraphTab ?? 'input') === 'output' ? ' active' : '');
+        btnOutput.innerText = 'Output Characteristics';
+        btnOutput.style.padding = '4px 10px';
+        btnOutput.style.fontSize = '11px';
+        btnOutput.style.borderRadius = '4px';
+        btnOutput.style.cursor = 'pointer';
+        btnOutput.style.border = 'none';
+        btnOutput.style.background = (config.bjtGraphTab ?? 'input') === 'output' ? '#6366f1' : '#374151';
+        btnOutput.style.color = '#fff';
+
+        btnInput.addEventListener('click', () => {
+          config.bjtGraphTab = 'input';
+          applyConfig(config);
+        });
+
+        btnOutput.addEventListener('click', () => {
+          config.bjtGraphTab = 'output';
+          applyConfig(config);
+        });
+
+        tabsContainer.appendChild(btnInput);
+        tabsContainer.appendChild(btnOutput);
+        graphHeader.appendChild(tabsContainer);
+      }
     } else {
       graphModule.mode = 'oscilloscope-yt';
       graphTitle.innerText = 'Real-Time Graph: DOUBLE-CHANNEL OSCILLOSCOPE (Y-T)';
     }
+  } else if (config.type === 'semi-logic') {
+    graphCard.classList.remove('hidden');
+    selectGraphMode.classList.add('hidden');
+    graphTitle.innerText = 'Real-Time Timing Diagram';
+
+    document.getElementById('logic-toolbox-card')?.classList.remove('hidden');
+    document.getElementById('logic-truth-table-card')?.classList.remove('hidden');
+
+    initLogicSandbox(config);
   }
 
   // Generate controls UI
@@ -1763,6 +2045,9 @@ function updateTitles(config: PhysicsConfig) {
       canvasTitle.innerText = "AC Rectifier: FULL-WAVE BRIDGE RECTIFIER CIRCUIT";
       graphTitle.innerText = "Real-Time Graph: DOUBLE-CHANNEL OSCILLOSCOPE (Y-T)";
     }
+  } else if (config.type === 'semi-logic') {
+    canvasTitle.innerText = 'Interactive Logic Gates Sandbox';
+    graphTitle.innerText = 'Real-Time Timing Diagram';
   }
 }
 
@@ -2767,6 +3052,128 @@ function renderSliders(config: PhysicsConfig) {
         config.loadResistance = v;
         semiDiagram.setConfig(config);
       });
+    } else if (config.mode === 'bjt') {
+      // 1. Transistor Type selector (NPN / PNP)
+      const typeWrapper = document.createElement('div');
+      typeWrapper.className = 'slider-container';
+      typeWrapper.style.marginBottom = '12px';
+      
+      const typeLabel = document.createElement('label');
+      typeLabel.style.display = 'block';
+      typeLabel.style.fontSize = '12px';
+      typeLabel.style.fontWeight = 'bold';
+      typeLabel.style.marginBottom = '4px';
+      typeLabel.innerText = 'Transistor Type';
+      
+      const typeSelect = document.createElement('select');
+      typeSelect.className = 'select-preset';
+      typeSelect.style.width = '100%';
+      typeSelect.style.padding = '6px';
+      typeSelect.style.borderRadius = '4px';
+      typeSelect.style.backgroundColor = '#16161a';
+      typeSelect.style.color = '#fff';
+      typeSelect.style.border = '1px solid #3f3f46';
+      
+      const optNpn = document.createElement('option');
+      optNpn.value = 'npn';
+      optNpn.innerText = 'NPN Transistor';
+      const optPnp = document.createElement('option');
+      optPnp.value = 'pnp';
+      optPnp.innerText = 'PNP Transistor';
+      
+      typeSelect.appendChild(optNpn);
+      typeSelect.appendChild(optPnp);
+      typeSelect.value = config.bjtType || 'npn';
+      
+      typeSelect.addEventListener('change', () => {
+        config.bjtType = typeSelect.value as 'npn' | 'pnp';
+        semiDiagram.setConfig(config);
+      });
+      
+      typeWrapper.appendChild(typeLabel);
+      typeWrapper.appendChild(typeSelect);
+      dynamicSliders.appendChild(typeWrapper);
+
+      // 2. View Mode selector (Lab / Schematic)
+      const viewWrapper = document.createElement('div');
+      viewWrapper.className = 'slider-container';
+      viewWrapper.style.marginBottom = '12px';
+      
+      const viewLabel = document.createElement('label');
+      viewLabel.style.display = 'block';
+      viewLabel.style.fontSize = '12px';
+      viewLabel.style.fontWeight = 'bold';
+      viewLabel.style.marginBottom = '4px';
+      viewLabel.innerText = 'View Mode';
+      
+      const viewSelect = document.createElement('select');
+      viewSelect.className = 'select-preset';
+      viewSelect.style.width = '100%';
+      viewSelect.style.padding = '6px';
+      viewSelect.style.borderRadius = '4px';
+      viewSelect.style.backgroundColor = '#16161a';
+      viewSelect.style.color = '#fff';
+      viewSelect.style.border = '1px solid #3f3f46';
+      
+      const optLab = document.createElement('option');
+      optLab.value = 'lab';
+      optLab.innerText = 'Physical Semiconductor Lab';
+      const optSchematic = document.createElement('option');
+      optSchematic.value = 'schematic';
+      optSchematic.innerText = 'Circuit Schematic View';
+      
+      viewSelect.appendChild(optLab);
+      viewSelect.appendChild(optSchematic);
+      viewSelect.value = config.bjtViewMode || 'lab';
+      
+      viewSelect.addEventListener('change', () => {
+        config.bjtViewMode = viewSelect.value as 'lab' | 'schematic';
+        semiDiagram.setConfig(config);
+      });
+      
+      viewWrapper.appendChild(viewLabel);
+      viewWrapper.appendChild(viewSelect);
+      dynamicSliders.appendChild(viewWrapper);
+
+      // 3. Bias and gain sliders
+      addSlider('Base Bias VBB (V)', 0.0, 6.0, 0.1, config.bjtVBB ?? 1.5, (v) => {
+        config.bjtVBB = v;
+        semiDiagram.setConfig(config);
+      });
+      addSlider('Collector Supply VCC (V)', 0.0, 15.0, 0.5, config.bjtVCC ?? 10.0, (v) => {
+        config.bjtVCC = v;
+        semiDiagram.setConfig(config);
+      });
+      addSlider('Current Gain (β)', 50, 300, 5, config.bjtBeta ?? 100, (v) => {
+        config.bjtBeta = v;
+        semiDiagram.setConfig(config);
+      });
+
+      // 4. Capture & clear buttons
+      const recordWrapper = document.createElement('div');
+      recordWrapper.className = 'action-btn-container';
+      recordWrapper.style.marginTop = '12px';
+      
+      const recordBtn = document.createElement('button');
+      recordBtn.className = 'btn btn-primary';
+      recordBtn.style.width = '100%';
+      recordBtn.style.marginBottom = '6px';
+      recordBtn.innerText = 'Record Sweep Curve';
+      recordBtn.addEventListener('click', () => {
+        graphModule.recordActiveBjtCurve(config);
+      });
+      recordWrapper.appendChild(recordBtn);
+
+      const clearBtn = document.createElement('button');
+      clearBtn.className = 'btn btn-secondary';
+      clearBtn.style.width = '100%';
+      clearBtn.innerText = 'Clear Sweep History';
+      clearBtn.addEventListener('click', () => {
+        graphModule.clearBjtHistory();
+      });
+      recordWrapper.appendChild(clearBtn);
+
+      dynamicSliders.appendChild(recordWrapper);
     } else {
       addSlider('AC Frequency (Hz)', 10, 200, 5, config.acFrequency, (v) => {
         config.acFrequency = v;
@@ -2796,6 +3203,10 @@ function renderSliders(config: PhysicsConfig) {
     });
     actionBtnContainer.appendChild(resetBtn);
     dynamicSliders.appendChild(actionBtnContainer);
+  } else if (config.type === 'semi-logic') {
+    addSlider('Clock Frequency (Hz)', 0.2, 5.0, 0.1, config.clockFrequency, (v) => {
+      config.clockFrequency = v;
+    });
   }
 }
 
@@ -2855,6 +3266,9 @@ function resetSimulation() {
     lastCircuitSwitchToggleTime = 0;
   } else if (activeConfig.type === 'semiconductor') {
     semiDiagram.resetState();
+    graphModule.clearBjtHistory();
+  } else if (activeConfig.type === 'semi-logic') {
+    initLogicSandbox(activeConfig as SemiLogicConfig);
   }
   drawActiveSimulation();
 }
@@ -2883,7 +3297,7 @@ function handleGraphModeChange() {
   } else if (activeConfig.type === 'circuit') {
     graphModule.drawCircuit(circuitHistory, circuitDiagram.selectedElementId, selectPreset.value);
   } else if (activeConfig.type === 'semiconductor') {
-    graphModule.drawSemi(semiDiagram.history, activeConfig.mode, semiDiagram.getBiasVoltage());
+    graphModule.drawSemi(semiDiagram.history, activeConfig, semiDiagram.getBiasVoltage());
   }
 }
 
@@ -2999,6 +3413,11 @@ function stepSimulation(dt: number) {
         lastCircuitSwitchToggleTime = elapsed;
       }
     }
+  } else if (activeConfig.type === 'semi-logic') {
+    logicTime += dt;
+    semiLogicDiagram.sim.tick(dt, activeConfig.clockFrequency);
+    recordLogicHistoryPoint();
+    updateLogicTruthTable();
   }
 }
 
@@ -3043,7 +3462,14 @@ function drawActiveSimulation() {
     graphModule.drawEmi(emiDiagram.history, activeConfig.mode);
   } else if (activeConfig.type === 'semiconductor') {
     semiDiagram.draw();
-    graphModule.drawSemi(semiDiagram.history, activeConfig.mode, semiDiagram.getBiasVoltage());
+    graphModule.drawSemi(semiDiagram.history, activeConfig, semiDiagram.getBiasVoltage());
+  } else if (activeConfig.type === 'semi-logic') {
+    semiLogicDiagram.draw(activeConfig.showGrid);
+    const activeChannels = semiLogicDiagram.sim.nodes
+      .filter(n => n.type === 'SWITCH' || n.type === 'BULB')
+      .sort((a, b) => a.x !== b.x ? a.x - b.x : a.y - b.y)
+      .map(n => ({ id: n.id, label: n.label || '', type: n.type as 'SWITCH' | 'BULB' }));
+    graphModule.drawLogic(logicHistory, activeChannels);
   }
 }
 
@@ -3345,6 +3771,149 @@ function drawCircuitTelemetry() {
   ctx.stroke();
 
   ctx.restore();
+}
+
+// --- Logic Sandbox Orchestration Helpers ---
+function initLogicSandbox(config: SemiLogicConfig) {
+  logicHistory = [];
+  logicTime = 0;
+  semiLogicDiagram.sim.clear();
+  semiLogicDiagram.selectedNodeId = null;
+  semiLogicDiagram.selectedWire = null;
+  semiLogicDiagram.hoveredNodeId = null;
+  semiLogicDiagram.hoveredWire = null;
+
+  if (config.nodes) {
+    config.nodes.forEach(n => {
+      const node = new LogicNode(n.id, n.type as NodeType, n.x, n.y, n.label);
+      if (n.output !== undefined) {
+        node.output = n.output;
+      }
+      semiLogicDiagram.sim.addNode(node);
+    });
+  }
+  if (config.wires) {
+    config.wires.forEach(w => {
+      semiLogicDiagram.sim.addWire(new LogicWire(w.sourceNodeId, w.targetNodeId, w.targetPinIndex));
+    });
+  }
+
+  recordLogicHistoryPoint();
+  updateLogicTruthTable();
+}
+
+function recordLogicHistoryPoint() {
+  const values: Record<string, boolean> = {};
+  semiLogicDiagram.sim.nodes.forEach(n => {
+    if (n.type === 'SWITCH' || n.type === 'BULB') {
+      values[n.id] = n.type === 'SWITCH' ? n.output : (n.inputs[0] ?? false);
+    }
+  });
+
+  if (logicHistory.length > 0 && Math.abs(logicHistory[logicHistory.length - 1].t - logicTime) < 1e-4) {
+    logicHistory[logicHistory.length - 1].values = values;
+  } else {
+    logicHistory.push({
+      t: logicTime,
+      values
+    });
+  }
+
+  const tMax = logicTime;
+  const limit = tMax - 15.0;
+  while (logicHistory.length > 2 && logicHistory[0].t < limit) {
+    logicHistory.shift();
+  }
+}
+
+function updateLogicTruthTable() {
+  const warningEl = document.getElementById('logic-truth-table-warning');
+  const tableEl = document.getElementById('logic-truth-table');
+  if (!tableEl) return;
+
+  const switches = semiLogicDiagram.sim.nodes
+    .filter(n => n.type === 'SWITCH')
+    .sort((a, b) => a.x !== b.x ? a.x - b.x : a.y - b.y);
+
+  const bulbs = semiLogicDiagram.sim.nodes
+    .filter(n => n.type === 'BULB')
+    .sort((a, b) => a.x !== b.x ? a.x - b.x : a.y - b.y);
+
+  if (switches.length === 0) {
+    tableEl.innerHTML = '<tr><td style="color: var(--text-dim); text-align: center; padding: 12px 0;">No switches in sandbox</td></tr>';
+    warningEl?.classList.add('hidden');
+    return;
+  }
+
+  if (switches.length > 4) {
+    warningEl?.classList.remove('hidden');
+  } else {
+    warningEl?.classList.add('hidden');
+  }
+
+  const rows = semiLogicDiagram.sim.generateTruthTable();
+  if (rows.length === 0) {
+    tableEl.innerHTML = '';
+    return;
+  }
+
+  let html = '<thead><tr>';
+  switches.forEach(sw => {
+    html += `<th style="border-right: 1px solid var(--border-color);">${sw.label || sw.id}</th>`;
+  });
+  bulbs.forEach(b => {
+    html += `<th>${b.label || b.id}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  rows.forEach(row => {
+    let matchesCurrent = true;
+    switches.forEach(sw => {
+      if (row.inputs[sw.id] !== sw.output) {
+        matchesCurrent = false;
+      }
+    });
+
+    const rowClass = matchesCurrent ? 'class="active-row"' : '';
+    html += `<tr ${rowClass}>`;
+
+    switches.forEach(sw => {
+      const val = row.inputs[sw.id];
+      html += `<td style="border-right: 1px solid var(--border-color); color: ${val ? '#fbbf24' : 'inherit'};">${val ? '1' : '0'}</td>`;
+    });
+
+    bulbs.forEach(b => {
+      const val = row.outputs[b.id];
+      html += `<td style="color: ${val ? '#fbbf24' : 'inherit'}; font-weight: ${val ? 'bold' : 'normal'};">${val ? '1' : '0'}</td>`;
+    });
+
+    html += '</tr>';
+  });
+
+  html += '</tbody>';
+  tableEl.innerHTML = html;
+}
+
+function refreshLogicSandbox() {
+  if (activeConfig.type === 'semi-logic') {
+    if (!isPlaying) {
+      for (let i = 0; i < 30; i++) {
+        semiLogicDiagram.sim.tick(0.0, activeConfig.clockFrequency);
+      }
+    } else {
+      semiLogicDiagram.sim.tick(0.0, activeConfig.clockFrequency);
+    }
+    recordLogicHistoryPoint();
+    updateLogicTruthTable();
+    drawActiveSimulation();
+    updateStatusBar();
+    const newConfig = {
+      ...activeConfig,
+      nodes: semiLogicDiagram.sim.nodes.map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, label: n.label })),
+      wires: semiLogicDiagram.sim.wires.map(w => ({ sourceNodeId: w.sourceNodeId, targetNodeId: w.targetNodeId, targetPinIndex: w.targetPinIndex }))
+    };
+    codeEditor.value = JSON.stringify(newConfig, null, 2);
+  }
 }
 
 // --- Update Status Bar Info ---
@@ -3660,11 +4229,26 @@ function updateStatusBar() {
     statusExtra3.classList.remove('hidden');
     statusExtra3.querySelector('.status-label')!.innerHTML = 'Node Count:';
     statusExtra3.querySelector('.status-value')!.innerHTML = `${circuitEngine.nodeList.length}`;
+  } else if (activeConfig.type === 'semi-logic') {
+    statusTime.innerText = `${logicTime.toFixed(2)}s`;
+
+    statusExtra1.classList.remove('hidden');
+    statusExtra1.querySelector('.status-label')!.innerHTML = 'Oscillation:';
+    statusExtra1.querySelector('.status-value')!.innerHTML = semiLogicDiagram.sim.isOscillating ? 'ASTABLE' : 'STABLE';
+
+    statusExtra2.classList.remove('hidden');
+    statusExtra2.querySelector('.status-label')!.innerHTML = 'Nodes:';
+    statusExtra2.querySelector('.status-value')!.innerHTML = `${semiLogicDiagram.sim.nodes.length}`;
+
+    statusExtra3.classList.remove('hidden');
+    statusExtra3.querySelector('.status-label')!.innerHTML = 'Wires:';
+    statusExtra3.querySelector('.status-value')!.innerHTML = `${semiLogicDiagram.sim.wires.length}`;
   }
 }
 
 // Start orchestration
-document.addEventListener('DOMContentLoaded', init);
-if (document.readyState === 'interactive' || document.readyState === 'complete') {
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
   init();
 }

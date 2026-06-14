@@ -614,3 +614,119 @@ canvas {
 .graph-canvas-card {
   animation-delay: 0.2s;
 }
+
+/* Interactive Logic Gates Sandbox UI Card Styles */
+.logic-toolbox-card, .logic-truth-table-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--glass-blur);
+  transition: var(--transition-smooth);
+}
+
+.logic-toolbox-card h3, .logic-truth-table-card h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 6px;
+}
+
+.logic-toolbox-tray {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.toolbox-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 1px dashed var(--border-color);
+  border-radius: 8px;
+  cursor: grab;
+  user-select: none;
+  background-color: rgba(255, 255, 255, 0.02);
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.toolbox-item:hover {
+  border-color: var(--accent-light, #6366f1);
+  background-color: rgba(99, 102, 241, 0.15);
+  box-shadow: 0 0 6px rgba(99, 102, 241, 0.25);
+  color: var(--text-main);
+}
+
+.toolbox-item svg {
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+}
+
+.toolbox-item:hover svg {
+  color: var(--accent-light, #6366f1);
+}
+
+.toolbox-item span {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.toolbox-icon-box {
+  font-family: var(--font-mono, monospace);
+  font-size: 9px;
+  font-weight: 600;
+  background-color: rgba(255, 255, 255, 0.05);
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+.toolbox-item:hover .toolbox-icon-box {
+  color: var(--accent-light, #6366f1);
+  border-color: var(--accent-light, #6366f1);
+}
+
+/* Truth Table Styles */
+#logic-truth-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 4px;
+}
+
+#logic-truth-table th {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 2px solid var(--border-color);
+  padding: 6px 4px;
+  text-align: center;
+}
+
+#logic-truth-table td {
+  font-size: 11px;
+  color: var(--text-dim);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 6px 4px;
+  text-align: center;
+}
+
+#logic-truth-table tr.active-row {
+  background-color: rgba(99, 102, 241, 0.18) !important;
+  border-left: 3px solid var(--accent-light, #6366f1);
+}
+
+#logic-truth-table tr.active-row td {
+  color: var(--text-main);
+  font-weight: 600;
+}

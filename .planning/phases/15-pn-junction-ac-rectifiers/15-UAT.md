@@ -1,5 +1,5 @@
 ---
-status: testing
+status: complete
 phase: 15-pn-junction-ac-rectifiers
 source: [.planning/phases/15-pn-junction-ac-rectifiers/15-01-SUMMARY.md]
 started: 2026-06-12T19:13:00Z
