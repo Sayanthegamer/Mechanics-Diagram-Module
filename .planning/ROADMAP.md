@@ -160,7 +160,7 @@ See: [.planning/milestones/v7.0-ROADMAP.md](file:///.planning/milestones/v7.0-RO
 | 15. Diode & Rectifiers | v8.0 | 1/1 | Complete | 2026-06-12 |
 | 16. Zener & Opto Devices | v8.0 | 1/1 | Complete | 2026-06-13 |
 | 17. BJT Transistors | v8.0 | 0/1 | Pending | — |
-| 18. Logic Gates Sandbox | v8.0 | 0/1 | Pending | — |
+| 18. Logic Gates Sandbox | v8.0 | 1/1 | Complete    | 2026-06-14 |
 
 ---
 *Roadmap updated: 2026-06-13 after Phase 16 completion*

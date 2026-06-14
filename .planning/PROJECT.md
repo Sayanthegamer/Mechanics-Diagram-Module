@@ -33,18 +33,12 @@ To deliver mathematically, physically, and geometrically accurate visual simulat
 - ✓ EMI-03 (AC Generator Simulation): Rotating rectangular loop of area $A$ in uniform magnetic field $B$ rotating at $\omega$, producing sinusoidal EMF. — v7.0
 - ✓ EMI-04 (Phasor Telemetry Plotter): Synchronized phasor diagram rotating vector and sine wave plotter. — v7.0
 - ✓ EMI-05 (Transformer Core Model): Primary ($N_p$) and secondary ($N_s$) coils on iron core calculating AC steps. — v7.0
-
-### Current Milestone: v8.0 Semiconductor Electronics & Logic Gates
-
-**Goal:** Build interactive simulations for semiconductor electronics, p-n junction devices, BJTs, and logic gates.
-
-**Target features:**
-- **SE-01 (PN Junction Diode):** Forward & Reverse bias I-V characteristics. — v8.0
-- **SE-02 (AC Rectifiers):** Half-wave & Full-wave rectifier circuit animations with live waveforms. — v8.0
-- **SE-03 (Zener Regulator):** Voltage regulation simulation under varying loads. — v8.0
-- **SE-04 (Optoelectronics):** LED (photon recombination) and Solar Cell (electron-hole generation). — v8.0
-- **SE-05 (Junction Transistor):** BJT Common Emitter input/output characteristics. — v8.0
-- **SE-06 (Logic Gates Sandbox):** Interactive OR, AND, NOT, NAND, NOR, XOR gates with live truth tables and timing diagrams. — v8.0
+- ✓ SE-01 (PN Junction Diode): Forward & Reverse bias I-V characteristics. — v8.0
+- ✓ SE-02 (AC Rectifiers): Half-wave & Full-wave rectifier circuit animations with live waveforms. — v8.0
+- ✓ SE-03 (Zener Regulator): Voltage regulation simulation under varying loads. — v8.0
+- ✓ SE-04 (Optoelectronics): LED (photon recombination) and Solar Cell (electron-hole generation). — v8.0
+- ✓ SE-05 (Junction Transistor): BJT Common Emitter input/output characteristics. — v8.0
+- ✓ SE-06 (Logic Gates Sandbox): Interactive OR, AND, NOT, NAND, NOR, XOR gates with live truth tables and timing diagrams. — v8.0
 
 ## Out of Scope
 - AI explanations, tutors, or interactive chatbots inside the web UI — to keep client load minimal.
@@ -52,7 +46,7 @@ To deliver mathematically, physically, and geometrically accurate visual simulat
 - Server-side database, user logins, and cloud-saved custom layouts — offline-first static page.
 
 ## Context
-The project is built as a highly responsive single-page web app. It provides student/educator interactive controls via sidebars, dynamic code editor config overrides, and dual canvases. Milestone v8.0 (Semiconductor Electronics & Logic Gates) is the current active focus.
+The project is built as a highly responsive single-page web app. It provides student/educator interactive controls via sidebars, dynamic code editor config overrides, and dual canvases. All planned milestones (v1.0 through v8.0) are fully complete.
 
 ## Constraints
 - **Tech Stack**: Vanilla TypeScript + Vite + Vanilla CSS. No frontend UI frameworks (React, Vue, Svelte) and no TailwindCSS to maintain complete dependency-free control.
@@ -66,6 +60,8 @@ The project is built as a highly responsive single-page web app. It provides stu
 | No external UI libraries | Direct Canvas2D and vanilla DOM manipulation is lightweight and keeps bundle size extremely small | ✓ Good |
 | In-memory telemetry histories | Sized arrays with a 500-point ceiling prevent memory leaks while keeping graph plotting smooth | ✓ Good |
 | Standardized degrees to radians | Uniformly handling angle parameters in degrees in the config and converting internally via `Math.PI / 180` simplifies JSON configuration | ✓ Good |
+| Unit-delay logic solver | Iterating node evaluation once per tick naturally handles feedback loops and prevents recursive stack overflows | ✓ Good |
+| Orchestration guard | Checking readyState === 'loading' before attaching DOMContentLoaded listener prevents duplicate init execution in deferred module scripts | ✓ Good |
 
 ## Evolution
 
@@ -85,4 +81,5 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-06-12 after v8.0 milestone initialization*
+*Last updated: 2026-06-14 after v8.0 milestone completion*
+
