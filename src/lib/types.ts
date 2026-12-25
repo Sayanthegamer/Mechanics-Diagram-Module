@@ -1,4 +1,24 @@
-export type DiagramType = 'fbd' | 'vector' | 'shm' | 'wave' | 'mechanics' | 'fluids' | 'gravity' | 'thermo' | 'em' | 'circuit' | 'emi' | 'semiconductor' | 'semi-logic';
+export type DiagramType =
+  | 'fbd'
+  | 'vector'
+  | 'shm'
+  | 'wave'
+  | 'mechanics'
+  | 'fluids'
+  | 'gravity'
+  | 'thermo'
+  | 'em'
+  | 'circuit'
+  | 'emi'
+  | 'semiconductor'
+  | 'semi-logic'
+  | 'rotation'
+  | 'optics'
+  | 'wave-optics'
+  | 'modern'
+  | 'magnetism'
+  | 'ac-phasor'
+  | 'solids-thermal';
 
 export interface BaseConfig {
   type: DiagramType;
@@ -7,8 +27,8 @@ export interface BaseConfig {
 // ------------------ FREE BODY DIAGRAM (FBD) ------------------
 export interface ForceVector {
   name: string;
-  magnitude: number; // in Newtons
-  angle: number; // in degrees (0 = right, 90 = up)
+  magnitude: number;
+  angle: number;
   color?: string;
   isComponent?: boolean;
 }
@@ -16,13 +36,13 @@ export interface ForceVector {
 export interface FbdConfig extends BaseConfig {
   type: 'fbd';
   surfaceType: 'horizontal' | 'inclined' | 'suspended';
-  inclineAngle: number; // degrees
-  blockMass: number; // kg
-  mu: number; // coefficient of friction
-  gravity: number; // m/s^2
+  inclineAngle: number;
+  blockMass: number;
+  mu: number;
+  gravity: number;
   appliedForce: {
     magnitude: number;
-    angle: number; // relative to incline/horizontal
+    angle: number;
   };
   showComponents: boolean;
   showGrid: boolean;
@@ -33,7 +53,7 @@ export interface VectorItem {
   id: string;
   x: number;
   y: number;
-  z?: number; // for 3D cross product
+  z?: number;
   color: string;
   label: string;
 }
@@ -51,15 +71,15 @@ export interface VectorConfig extends BaseConfig {
 export interface ShmConfig extends BaseConfig {
   type: 'shm';
   systemType: 'spring-mass-horizontal' | 'spring-mass-vertical' | 'simple-pendulum';
-  mass: number; // kg
-  springK: number; // N/m (for spring)
-  length: number; // meters (for pendulum)
-  gravity: number; // m/s^2
-  damping: number; // damping factor b
-  initialDisplacement: number; // m (spring) or degrees (pendulum)
-  initialVelocity: number; // m/s
-  drivingForce: number; // F_0 amplitude
-  drivingFreq: number; // omega_d frequency
+  mass: number;
+  springK: number;
+  length: number;
+  gravity: number;
+  damping: number;
+  initialDisplacement: number;
+  initialVelocity: number;
+  drivingForce: number;
+  drivingFreq: number;
   showEnergyGraph: boolean;
   showPhaseSpace: boolean;
   integrator?: 'euler' | 'rk4';
@@ -81,20 +101,20 @@ export interface WaveConfig extends BaseConfig {
 
 // ------------------ MECHANICS (PROJECTILES, PULLEYS, COLLISIONS) ------------------
 export interface ProjectileParams {
-  velocity: number; // m/s
-  angle: number; // degrees
-  mass: number; // kg
-  gravity: number; // m/s^2
-  dragCoeff: number; // quadratic drag coefficient b
+  velocity: number;
+  angle: number;
+  mass: number;
+  gravity: number;
+  dragCoeff: number;
 }
 
 export interface PulleyParams {
   type: 'atwood' | 'inclined';
-  massA: number; // kg
-  massB: number; // kg
-  angle: number; // incline angle for Mass A
-  mu: number; // friction coefficient for Mass A on incline
-  gravity: number; // m/s^2
+  massA: number;
+  massB: number;
+  angle: number;
+  mu: number;
+  gravity: number;
 }
 
 export interface CollisionParams {
@@ -103,17 +123,17 @@ export interface CollisionParams {
   massB: number;
   velocityA: number;
   velocityB: number;
-  angleA: number; // approach angle for 2D (degrees)
-  angleB: number; // approach angle for 2D (degrees)
-  restitution: number; // e (0 to 1)
+  angleA: number;
+  angleB: number;
+  restitution: number;
 }
 
 export interface CircularParams {
-  radius: number; // m
-  speed: number;  // m/s (initial velocity at bottom for vertical, constant speed for horizontal)
-  mass: number;   // kg
-  gravity: number; // m/s^2
-  isVertical: boolean; // toggle vertical vs horizontal circular motion
+  radius: number;
+  speed: number;
+  mass: number;
+  gravity: number;
+  isVertical: boolean;
 }
 
 export interface MechanicsConfig extends BaseConfig {
@@ -125,21 +145,21 @@ export interface MechanicsConfig extends BaseConfig {
   circular?: CircularParams;
 }
 
-// ------------------ FLUIDS (HYDROSTATICS, PASCAL, DYNAMICS) ------------------
+// ------------------ FLUIDS ------------------
 export interface BuoyancyParams {
-  fluidDensity: number; // kg/m^3 (e.g. 1000 for water, 800 for oil)
-  blockMass: number; // kg
-  blockVolume: number; // m^3
-  gravity: number; // m/s^2
+  fluidDensity: number;
+  blockMass: number;
+  blockVolume: number;
+  gravity: number;
   showVectors: boolean;
 }
 
 export interface PascalParams {
-  area1: number; // m^2
-  area2: number; // m^2
-  force1: number; // N
-  displacement1: number; // m
-  gravity: number; // m/s^2
+  area1: number;
+  area2: number;
+  force1: number;
+  displacement1: number;
+  gravity: number;
 }
 
 export interface FluidsConfig extends BaseConfig {
@@ -149,29 +169,29 @@ export interface FluidsConfig extends BaseConfig {
   pascal: PascalParams;
   bernoulli: {
     fluidDensity: number;
-    flowRate: number; // m^3/s
-    diameter1: number; // m
-    diameter2: number; // m
+    flowRate: number;
+    diameter1: number;
+    diameter2: number;
   };
   viscosity: {
     fluidDensity: number;
-    viscosity: number; // Pa s
-    sphereRadius: number; // m
-    sphereDensity: number; // kg/m^3
-    gravity: number; // m/s^2
+    viscosity: number;
+    sphereRadius: number;
+    sphereDensity: number;
+    gravity: number;
   };
 }
 
-// ------------------ GRAVITY & ORBITAL MECHANICS ------------------
+// ------------------ GRAVITY & ORBITS ------------------
 export interface KeplerianParams {
-  eccentricity: number; // e (0 to 0.8)
-  semiMajorAxis: number; // a (arbitrary canvas scale units, e.g. 1.0 to 4.0)
-  showSectors: boolean; // toggle Kepler's 2nd Law sector sweeping
+  eccentricity: number;
+  semiMajorAxis: number;
+  showSectors: boolean;
   simulationSpeed: number;
 }
 
 export interface TwoBodyParams {
-  massRatio: number; // m2 / m1
+  massRatio: number;
   initialDistance: number;
   initialVelocity: number;
 }
@@ -192,7 +212,7 @@ export interface GravityConfig extends BaseConfig {
   escape: EscapeVelocityParams;
 }
 
-// ------------------ THERMODYNAMICS & KINETIC THEORY ------------------
+// ------------------ THERMODYNAMICS & KTG ------------------
 export interface ThermoConfig extends BaseConfig {
   type: 'thermo';
   mode: 'kinetic-theory' | 'piston-engine' | 'diffusion';
@@ -211,7 +231,7 @@ export interface EmCharge {
   x: number;
   y: number;
   z: number;
-  q: number; // charge in nC
+  q: number;
 }
 
 export interface EmParticle {
@@ -245,7 +265,7 @@ export interface EmConfig extends BaseConfig {
   sliceOffset: number;
 }
 
-// ------------------ CIRCUITS (CIRCUIT) ------------------
+// ------------------ CIRCUITS ------------------
 export interface CircuitConfig extends BaseConfig {
   type: 'circuit';
   elements: any[];
@@ -255,43 +275,40 @@ export interface CircuitConfig extends BaseConfig {
 export interface EmiConfig extends BaseConfig {
   type: 'emi';
   mode: 'rails' | 'solenoid' | 'generator' | 'transformer';
-  // Rails parameters
-  barMass: number; // kg
-  barLength: number; // m
-  resistance: number; // ohms
-  bField: number; // Tesla (positive is into page, negative is out of page)
-  appliedForce: number; // Newtons
-  // Solenoid parameters
-  springK: number; // N/m
-  magnetStrength: number; // Dipole moment factor
-  coilTurns: number; // N
-  solenoidRadius: number; // m
+  barMass: number;
+  barLength: number;
+  resistance: number;
+  bField: number;
+  appliedForce: number;
+  springK: number;
+  magnetStrength: number;
+  coilTurns: number;
+  solenoidRadius: number;
   enableEmDamping: boolean;
   springMode: boolean;
-  // Generator & Transformer parameters
-  generatorSpeed: number; // rad/s or Hz ? UI says speed
-  acFrequency: number; // Hz
-  couplingEfficiency: number; // 0.0 to 1.0
+  generatorSpeed: number;
+  acFrequency: number;
+  couplingEfficiency: number;
   primaryTurns: number;
   secondaryTurns: number;
 }
 
-// ------------------ SEMICONDUCTORS (PN JUNCTION & RECTIFIERS) ------------------
+// ------------------ SEMICONDUCTORS ------------------
 export interface SemiConfig extends BaseConfig {
   type: 'semiconductor';
   mode: 'diode' | 'half-wave' | 'full-wave' | 'zener' | 'led' | 'solar' | 'bjt';
-  biasVoltage: number; // For diode/LED mode: -15V to 5V
-  dopingLevel: number; // e.g. 1 to 10
-  acFrequency: number; // For rectifiers / Zener AC: 10 to 200 Hz
-  loadResistance: number; // For rectifiers / Zener load / Solar load: 10 to 10000 ohms
-  filterCapacitance: number; // For rectifiers: 0 to 1000 microfarads
+  biasVoltage: number;
+  dopingLevel: number;
+  acFrequency: number;
+  loadResistance: number;
+  filterCapacitance: number;
   showGrid: boolean;
-  zenerVoltage?: number; // 3.0 to 10.0 V
+  zenerVoltage?: number;
   zenerInputSourceType?: 'dc' | 'ac';
-  zenerBiasDC?: number; // 0 to 15 V
+  zenerBiasDC?: number;
   ledColor?: 'red' | 'green' | 'blue';
-  solarLightIntensity?: number; // 0 to 100%
-  solarWavelength?: number; // 380 to 750 nm
+  solarLightIntensity?: number;
+  solarWavelength?: number;
   bjtType?: 'npn' | 'pnp';
   bjtViewMode?: 'lab' | 'schematic';
   bjtGraphTab?: 'input' | 'output';
@@ -300,18 +317,152 @@ export interface SemiConfig extends BaseConfig {
   bjtBeta?: number;
 }
 
-// ------------------ SEMI-LOGIC SANDBOX (SEMI-LOGIC) ------------------
+// ------------------ SEMI-LOGIC SANDBOX ------------------
 export interface SemiLogicConfig extends BaseConfig {
   type: 'semi-logic';
-  clockFrequency: number; // 0.2 to 5.0 Hz
+  clockFrequency: number;
   mode: string;
   showGrid: boolean;
   nodes?: { id: string; type: string; x: number; y: number; label?: string; output?: boolean }[];
   wires?: { sourceNodeId: string; targetNodeId: string; targetPinIndex: number }[];
 }
 
-export type PhysicsConfig = FbdConfig | VectorConfig | ShmConfig | WaveConfig | MechanicsConfig | FluidsConfig | GravityConfig | ThermoConfig | EmConfig | CircuitConfig | EmiConfig | SemiConfig | SemiLogicConfig;
+// =========================================================================
+// NEW JEE CLASS 11 & 12 SIMULATION CONFIGS
+// =========================================================================
 
+// ------------------ ROTATIONAL MOTION (CLASS 11) ------------------
+export interface RotationConfig extends BaseConfig {
+  type: 'rotation';
+  mode: 'rolling-race' | 'torque-angular' | 'toppling';
+  inclineAngle: number; // degrees
+  gravity: number; // m/s^2
+  mass: number; // kg
+  radius: number; // m
+  armRadius: number; // m (for angular momentum conservation)
+  appliedTorque: number; // N m
+  initialOmega: number; // rad/s
+  blockWidth: number; // m (for toppling)
+  blockHeight: number; // m (for toppling)
+  mu: number; // static friction for toppling
+  showVelocityVectors: boolean;
+}
 
+// ------------------ RAY OPTICS (CLASS 12) ------------------
+export interface OpticsConfig extends BaseConfig {
+  type: 'optics';
+  mode: 'mirror' | 'lens' | 'tir' | 'prism';
+  elementKind: 'concave' | 'convex';
+  focalLength: number; // cm (magnitude, sign determined by elementKind)
+  objectDistance: number; // cm (positive distance left of pole/optical center)
+  objectHeight: number; // cm
+  n1: number; // refractive index 1
+  n2: number; // refractive index 2
+  incidentAngle: number; // degrees
+  prismAngle: number; // apex angle A in degrees
+  prismN: number; // glass refractive index
+  showDispersion: boolean;
+}
 
+// ------------------ WAVE OPTICS (CLASS 12) ------------------
+export interface WaveOpticsConfig extends BaseConfig {
+  type: 'wave-optics';
+  mode: 'ydse' | 'diffraction' | 'polarization';
+  wavelength: number; // nm (380 - 700)
+  slitSeparation: number; // mm (d for YDSE)
+  slitWidth: number; // mm (a for diffraction)
+  screenDistance: number; // m (D)
+  slabThickness: number; // micrometers (0 = no slab)
+  slabRefractiveIndex: number; // mu
+  analyzerAngle: number; // degrees (Malus's law)
+  useMiddlePolarizer: boolean;
+  middleAngle: number; // degrees
+}
 
+// ------------------ MODERN PHYSICS (CLASS 12) ------------------
+export interface ModernPhysicsConfig extends BaseConfig {
+  type: 'modern';
+  mode: 'photoelectric' | 'bohr' | 'radioactivity';
+  wavelength: number; // nm (150 - 700)
+  intensity: number; // % (10 - 100)
+  collectorVoltage: number; // V (-5 to +5)
+  metalWorkFunction: number; // eV (Cs=2.14, K=2.3, Na=2.75, Zn=4.3, Cu=4.7)
+  nInitial: number; // 2..6
+  nFinal: number; // 1..5
+  halfLife: number; // seconds
+  initialNuclei: number; // count
+}
+
+// ------------------ MAGNETISM & MOVING CHARGES (CLASS 12) ------------------
+export interface MagnetismConfig extends BaseConfig {
+  type: 'magnetism';
+  mode: 'cyclotron' | 'velocity-selector' | 'parallel-wires';
+  bField: number; // Tesla
+  eField: number; // V/m (scaled)
+  particleSpeed: number; // m/s (scaled)
+  charge: number; // +1 or -1
+  mass: number; // relative mass
+  deeVoltage: number; // accelerating gap voltage
+  current1: number; // A (-20 to +20)
+  current2: number; // A (-20 to +20)
+  wireSeparation: number; // cm (2 to 15)
+}
+
+// ------------------ AC CIRCUITS & PHASORS (CLASS 12) ------------------
+export interface AcPhasorConfig extends BaseConfig {
+  type: 'ac-phasor';
+  mode: 'lcr-phasor' | 'resonance-curve';
+  vPeak: number; // V
+  frequency: number; // Hz
+  resistance: number; // Ohms
+  inductance: number; // mH
+  capacitance: number; // uF
+}
+
+// ------------------ SOLIDS, HEAT TRANSFER, WPE & DOPPLER (CLASS 11) ------------------
+export interface SolidsThermalConfig extends BaseConfig {
+  type: 'solids-thermal';
+  mode: 'stress-strain' | 'conduction' | 'doppler' | 'potential-well';
+  // Stress-strain
+  appliedLoad: number; // kN
+  wireArea: number; // mm^2
+  youngsModulus: number; // GPa
+  // Conduction
+  tHot: number; // C
+  tCold: number; // C
+  k1: number; // W/mK
+  k2: number; // W/mK
+  l1: number; // m
+  l2: number; // m
+  // Doppler
+  sourceSpeed: number; // m/s (0 to 420)
+  observerSpeed: number; // m/s (-150 to 150)
+  waveSpeed: number; // m/s (340)
+  sourceFreq: number; // Hz
+  // Potential well
+  totalEnergy: number; // J
+  wellDepth: number; // J
+  damping: number;
+}
+
+export type PhysicsConfig =
+  | FbdConfig
+  | VectorConfig
+  | ShmConfig
+  | WaveConfig
+  | MechanicsConfig
+  | FluidsConfig
+  | GravityConfig
+  | ThermoConfig
+  | EmConfig
+  | CircuitConfig
+  | EmiConfig
+  | SemiConfig
+  | SemiLogicConfig
+  | RotationConfig
+  | OpticsConfig
+  | WaveOpticsConfig
+  | ModernPhysicsConfig
+  | MagnetismConfig
+  | AcPhasorConfig
+  | SolidsThermalConfig;

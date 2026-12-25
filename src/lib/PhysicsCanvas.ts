@@ -77,7 +77,7 @@ export class PhysicsCanvas {
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;
 
-    const gridColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const gridColor = this.theme === 'dark' ? 'rgba(237, 237, 237, 0.055)' : 'rgba(23, 23, 23, 0.06)';
     const axisColor = this.theme === 'dark' ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.3)';
     const textColor = this.theme === 'dark' ? '#888' : '#555';
 
@@ -104,7 +104,7 @@ export class PhysicsCanvas {
       // Axis labels (skip origin)
       if (Math.abs(x) > 0.001) {
         this.ctx.fillStyle = textColor;
-        this.ctx.font = '10px Outfit, sans-serif';
+        this.ctx.font = '10px Inter, sans-serif';
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'top';
         this.ctx.fillText(x.toFixed(1).replace('.0', ''), pos.x, this.originY + 5);
@@ -121,7 +121,7 @@ export class PhysicsCanvas {
       // Axis labels (skip origin)
       if (Math.abs(y) > 0.001) {
         this.ctx.fillStyle = textColor;
-        this.ctx.font = '10px Outfit, sans-serif';
+        this.ctx.font = '10px Inter, sans-serif';
         this.ctx.textAlign = 'right';
         this.ctx.textBaseline = 'middle';
         this.ctx.fillText(y.toFixed(1).replace('.0', ''), this.originX - 8, pos.y);
@@ -209,12 +209,12 @@ export class PhysicsCanvas {
       const lx = midX + offset * Math.cos(perpAngle) - 4 * Math.cos(angle);
       const ly = midY + offset * Math.sin(perpAngle) - 4 * Math.sin(angle);
 
-      this.ctx.font = 'bold 12px Outfit, sans-serif';
+      this.ctx.font = 'bold 12px Inter, sans-serif';
       this.ctx.textAlign = 'center';
       this.ctx.textBaseline = 'middle';
       
       // Shadow background for label readability
-      const shadowColor = this.theme === 'dark' ? '#121214' : '#ffffff';
+      const shadowColor = this.theme === 'dark' ? '#19191b' : '#ffffff';
       this.ctx.strokeStyle = shadowColor;
       this.ctx.lineWidth = 4;
       this.ctx.strokeText(label, lx, ly);
@@ -265,7 +265,7 @@ export class PhysicsCanvas {
       const ly = center.y + (radius + 15) * Math.sin(midAngle);
 
       this.ctx.fillStyle = this.theme === 'dark' ? '#fff' : '#000';
-      this.ctx.font = 'italic 11px Outfit, sans-serif';
+      this.ctx.font = 'italic 11px Inter, sans-serif';
       this.ctx.textAlign = 'center';
       this.ctx.textBaseline = 'middle';
       this.ctx.fillText(label, lx, ly);
@@ -412,7 +412,7 @@ export class PhysicsCanvas {
     // Render Mass label (e.g. "5 kg")
     if (massLabel) {
       this.ctx.fillStyle = '#fff';
-      this.ctx.font = 'bold 11px Outfit, sans-serif';
+      this.ctx.font = 'bold 11px Inter, sans-serif';
       this.ctx.textAlign = 'center';
       this.ctx.textBaseline = 'middle';
       this.ctx.fillText(massLabel, 0, 0);
