@@ -442,7 +442,7 @@ export class ThermoDiagram {
     }
 
     // For ideal gas, potential energy is zero, so total energy is purely kinetic
-    const kineticAvg = kineticSum / this.particles.length;
+    const kineticAvg = this.particles.length > 0 ? kineticSum / this.particles.length : 0;
     // Map avg kinetic energy back to temperature (T = 0.5 * m * v^2)
     this.temperature = kineticAvg;
 
@@ -911,10 +911,11 @@ export class ThermoDiagram {
         this.pc.ctx.fillStyle = this.getCycleStageColor();
         this.pc.ctx.font = 'bold 12px Outfit, sans-serif';
         
-        this.pc.ctx.fillText(stageName, xMid, sRightTop.y - 35);
+        const screenMidX = (sLeftBottom.x + sRightTop.x) / 2;
+        this.pc.ctx.fillText(stageName, screenMidX, sRightTop.y - 35);
         this.pc.ctx.fillStyle = this.pc.theme === 'dark' ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.7)';
         this.pc.ctx.font = '10px Outfit, sans-serif';
-        this.pc.ctx.fillText(stageDesc, xMid, sRightTop.y - 20);
+        this.pc.ctx.fillText(stageDesc, screenMidX, sRightTop.y - 20);
         this.pc.ctx.restore();
       }
     }

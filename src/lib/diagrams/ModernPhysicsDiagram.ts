@@ -113,8 +113,8 @@ export class ModernPhysicsDiagram {
           });
         }
       }
-      // Acceleration from collector voltage (scaled)
-      const accel = this.config.collectorVoltage * 95;
+      // Acceleration from collector voltage calibrated so V_stop = K_max/e matches tube length Δx = 0.56 * 420
+      const accel = this.config.collectorVoltage * ((140 * 140) / (2 * 0.56 * 420));
       for (const e of this.electrons) {
         e.vx += accel * dt;
         e.x += (e.vx * dt) / 420;
@@ -122,7 +122,8 @@ export class ModernPhysicsDiagram {
       }
       this.electrons = this.electrons.filter((e) => e.x >= 0.2 && e.x <= 0.8 && e.y >= 0.12 && e.y <= 0.88);
     } else if (this.config.mode === 'bohr') {
-      this.orbitAngle += (2.4 / Math.max(1, this.config.nFinal)) * dt;
+      const nOrb = Math.max(1, this.config.nFinal);
+      this.orbitAngle += (3.6 / (nOrb * nOrb * nOrb)) * dt;
       this.photonProgress = (this.photonProgress + dt * 0.55) % 1;
     } else if (this.config.mode === 'radioactivity') {
       const lambda = Math.LN2 / Math.max(0.5, this.config.halfLife);
@@ -310,8 +311,8 @@ export class ModernPhysicsDiagram {
     }
 
     // Energy level ladder on right side
-    const lx = w * 0.7;
-    const lw = w * 0.24;
+    const lx = w * 0.62;
+    const lw = w * 0.18;
     ctx.fillStyle = textColor;
     ctx.font = '500 12px Inter, sans-serif';
     ctx.fillText('Energy Levels (eV)', lx, 26);
@@ -416,7 +417,7 @@ export class ModernPhysicsDiagram {
 
       ctx.fillStyle = text;
       ctx.font = '10px JetBrains Mono, monospace';
-      ctx.fillText(`K_max vs hν  |  Threshold φ₀ = ${phi.toFixed(2)} eV  |  Slope = h`, padL + 8, 22);
+      ctx.fillText(`K_max vs hν  |  Threshold φ₀ = ${phi.toFixed(2)} eV  |  Slope = 1 (vs ν: h)`, padL + 8, 22);
     } else if (this.config.mode === 'bohr') {
       // Balmer & Lyman spectral lines bar
       const lines = [

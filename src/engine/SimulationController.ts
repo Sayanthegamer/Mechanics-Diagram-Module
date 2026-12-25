@@ -502,8 +502,12 @@ export class SimulationController {
 
   private updateLogicTruthTable(): void {
     const nodes = this.semiLogic.sim.nodes;
-    const switches = nodes.filter((n) => n.type === 'SWITCH');
-    const bulbs = nodes.filter((n) => n.type === 'BULB');
+    const switches = nodes
+      .filter((n) => n.type === 'SWITCH')
+      .sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
+    const bulbs = nodes
+      .filter((n) => n.type === 'BULB')
+      .sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
     if (switches.length === 0 || bulbs.length === 0) {
       this.callbacks.onTruthTable({
         headers: [],
@@ -516,40 +520,20 @@ export class SimulationController {
       ...switches.map((s, i) => s.label || `IN${i + 1}`),
       ...bulbs.map((b, i) => b.label || `OUT${i + 1}`),
     ];
-    if (switches.length > 4) {
-      const cells = [
-        ...switches.map((s) => (s.output ? '1' : '0')),
-        ...bulbs.map((b) => ((b.inputs[0] ?? false) ? '1' : '0')),
-      ];
-      this.callbacks.onTruthTable({
-        headers,
-        rows: [{ cells, active: true }],
-        warning: 'More than 4 inputs — showing active state only.',
-      });
-      return;
-    }
-    const saved = switches.map((s) => s.output);
-    const totalRows = 1 << switches.length;
-    const rows: { cells: string[]; active: boolean }[] = [];
-    for (let mask = 0; mask < totalRows; mask++) {
-      let isActive = true;
-      switches.forEach((s, idx) => {
-        const bit = Boolean((mask >> (switches.length - 1 - idx)) & 1);
-        s.output = bit;
-        if (bit !== saved[idx]) isActive = false;
-      });
-      this.semiLogic.sim.tick(0, 1);
-      rows.push({
-        cells: [
-          ...switches.map((s) => (s.output ? '1' : '0')),
-          ...bulbs.map((b) => ((b.inputs[0] ?? false) ? '1' : '0')),
-        ],
-        active: isActive,
-      });
-    }
-    switches.forEach((s, idx) => (s.output = saved[idx]));
-    this.semiLogic.sim.tick(0, 1);
-    this.callbacks.onTruthTable({ headers, rows });
+    // Use LogicSimulation.generateTruthTable() (clones nodes & settles 30 ticks without mutating live state)
+    const evaluated = this.semiLogic.sim.generateTruthTable();
+    const rows = evaluated.map((row) => ({
+      cells: [
+        ...switches.map((s) => (row.inputs[s.id] ? '1' : '0')),
+        ...bulbs.map((b) => (row.outputs[b.id] ? '1' : '0')),
+      ],
+      active: switches.every((s) => Boolean(row.inputs[s.id]) === Boolean(s.output)),
+    }));
+    this.callbacks.onTruthTable({
+      headers,
+      rows,
+      warning: switches.length > 4 ? 'More than 4 inputs — showing active state only.' : undefined,
+    });
   }
 
   private startLoop(): void {
@@ -613,8 +597,9 @@ export class SimulationController {
         });
         if (this.circuitHistory.length > 500) this.circuitHistory.shift();
         if (this.activePresetId === 'circuit-switch') {
+          // RC preset has τ = 1kΩ * 1µF = 1 ms; toggle every 15 ms (15τ) for crisp charge/discharge cycles
           const elapsed = this.circuitEngine.t;
-          if (elapsed - this.lastSwitchToggleTime >= 1.0) {
+          if (elapsed - this.lastSwitchToggleTime >= 0.015) {
             const sw = this.circuitEngine.elements.find((e) => e.type === 'switch');
             if (sw && typeof (sw as any).toggle === 'function') {
               (sw as any).toggle();
@@ -635,7 +620,6 @@ export class SimulationController {
         this.logicTime += dt;
         this.semiLogic.sim.tick(dt, this.activeConfig.clockFrequency || 1);
         this.recordLogicHistoryPoint();
-        this.updateLogicTruthTable();
         break;
       case 'rotation':
         this.rotation?.step(dt);
@@ -677,11 +661,8 @@ export class SimulationController {
       a = m.cvxA || 0;
       b = m.cvxB || 0;
     } else {
-      const r = this.activeConfig.circular?.radius || 2;
-      const spd = this.activeConfig.circular?.speed || 4;
-      const omega = spd / Math.max(0.1, r);
-      a = r * Math.cos(omega * t);
-      b = r * Math.sin(omega * t);
+      a = m.circularX || 0;
+      b = m.circularY || 0;
     }
     this.mechanicsHistory.push({ t, a, b });
     if (this.mechanicsHistory.length > 260) this.mechanicsHistory.shift();
@@ -803,6 +784,8 @@ export class SimulationController {
         this.em.draw(this.pCanvas, this.draggingChargeId);
         if (this.em.particles.length > 0) {
           this.graphModule.draw(this.em.history);
+        } else if (gCtx && gw > 0 && gh > 0) {
+          gCtx.clearRect(0, 0, gw, gh);
         }
         break;
       case 'circuit':
@@ -915,16 +898,26 @@ export class SimulationController {
       }
       case 'vector': {
         const vs = this.activeConfig.vectors || [];
-        const v1 = vs[0] || { x: 0, y: 0 };
-        const v2 = vs[1] || { x: 0, y: 0 };
-        const rx = v1.x + v2.x;
-        const ry = v1.y + v2.y;
-        const dot = v1.x * v2.x + v1.y * v2.y;
-        const cross = v1.x * v2.y - v1.y * v2.x;
+        let rx = 0;
+        let ry = 0;
+        let rz = 0;
+        for (const v of vs) {
+          rx += v.x || 0;
+          ry += v.y || 0;
+          rz += v.z || 0;
+        }
+        const v1 = vs[0] || { x: 0, y: 0, z: 0 };
+        const v2 = vs[1] || { x: 0, y: 0, z: 0 };
+        const x1 = v1.x || 0, y1 = v1.y || 0, z1 = v1.z || 0;
+        const x2 = v2.x || 0, y2 = v2.y || 0, z2 = v2.z || 0;
+        const dot = x1 * x2 + y1 * y2 + z1 * z2;
+        const cx = y1 * z2 - z1 * y2;
+        const cy = z1 * x2 - x1 * z2;
+        const cz = x1 * y2 - y1 * x2;
         metrics = [
-          { label: '|R|', value: `${Math.hypot(rx, ry).toFixed(2)}` },
+          { label: '|R|', value: `${Math.hypot(rx, ry, rz).toFixed(2)}` },
           { label: 'A·B', value: `${dot.toFixed(2)}` },
-          { label: '|A×B|', value: `${Math.abs(cross).toFixed(2)}` },
+          { label: '|A×B|', value: `${Math.hypot(cx, cy, cz).toFixed(2)}` },
         ];
         break;
       }
@@ -946,13 +939,23 @@ export class SimulationController {
       }
       case 'wave': {
         time = this.wave.t || 0;
-        const f = this.activeConfig.frequency || 1;
-        const lam = this.activeConfig.wavelength || 2;
-        metrics = [
-          { label: 'v = fλ', value: `${(f * lam).toFixed(2)} m/s` },
-          { label: 'λ', value: `${lam.toFixed(2)} m` },
-          { label: 'f', value: `${f.toFixed(2)} Hz` },
-        ];
+        if (this.activeConfig.waveType === 'superposition' && this.activeConfig.superposition) {
+          const pA = this.activeConfig.superposition.pulseA;
+          const pB = this.activeConfig.superposition.pulseB;
+          metrics = [
+            { label: 'v_A', value: `${(pA.speed || 0).toFixed(2)} m/s` },
+            { label: 'v_B', value: `${(pB.speed || 0).toFixed(2)} m/s` },
+            { label: 'A_sum', value: `${((pA.amplitude || 0) + (pB.amplitude || 0)).toFixed(2)} m` },
+          ];
+        } else {
+          const f = this.activeConfig.frequency || 1;
+          const lam = this.activeConfig.wavelength || 2;
+          metrics = [
+            { label: 'v = fλ', value: `${(f * lam).toFixed(2)} m/s` },
+            { label: 'λ', value: `${lam.toFixed(2)} m` },
+            { label: 'f', value: `${f.toFixed(2)} Hz` },
+          ];
+        }
         break;
       }
       case 'mechanics': {
@@ -970,16 +973,23 @@ export class SimulationController {
             { label: 'Vel', value: `${(m.pulleyVel || 0).toFixed(2)} m/s` },
           ];
         } else if (this.activeConfig.mode === 'collision') {
-          metrics = [
-            { label: 'v_A', value: `${(m.cvxA || 0).toFixed(2)} m/s` },
-            { label: 'v_B', value: `${(m.cvxB || 0).toFixed(2)} m/s` },
-          ];
+          if (this.activeConfig.collision?.dimension === '2d') {
+            metrics = [
+              { label: '|v_A|', value: `${Math.hypot(m.cvxA || 0, m.cvyA || 0).toFixed(2)} m/s` },
+              { label: '|v_B|', value: `${Math.hypot(m.cvxB || 0, m.cvyB || 0).toFixed(2)} m/s` },
+            ];
+          } else {
+            metrics = [
+              { label: 'v_A', value: `${(m.cvxA || 0).toFixed(2)} m/s` },
+              { label: 'v_B', value: `${(m.cvxB || 0).toFixed(2)} m/s` },
+            ];
+          }
         } else {
-          const r = this.activeConfig.circular?.radius || 2;
-          const v = this.activeConfig.circular?.speed || 4;
+          const r = Math.max(0.1, this.activeConfig.circular?.radius || 2);
+          const vLive = Math.hypot(m.circularVx || 0, m.circularVy || 0);
           metrics = [
-            { label: 'v', value: `${v.toFixed(2)} m/s` },
-            { label: 'a_c = v²/r', value: `${((v * v) / Math.max(0.1, r)).toFixed(2)} m/s²` },
+            { label: 'v', value: `${vLive.toFixed(2)} m/s` },
+            { label: 'a_c = v²/r', value: `${((vLive * vLive) / r).toFixed(2)} m/s²` },
           ];
         }
         break;
@@ -987,22 +997,56 @@ export class SimulationController {
       case 'fluids': {
         time = this.fluids.t || 0;
         const pProbe = this.fluids.getProbePressure();
-        metrics = [
-          { label: 'P_probe', value: `${(pProbe / 1000).toFixed(1)} kPa` },
-          { label: 'y_obj', value: `${(this.fluids.blockY || this.fluids.sphereY || 0).toFixed(2)} m` },
-          { label: 'Mode', value: this.activeConfig.mode },
-        ];
+        const mode = this.activeConfig.mode;
+        if (mode === 'viscosity') {
+          metrics = [
+            { label: 'P_probe', value: `${(pProbe / 1000).toFixed(1)} kPa` },
+            { label: 'y_sphere', value: `${(this.fluids.sphereY || 0).toFixed(2)} m` },
+            { label: 'v_y', value: `${(this.fluids.sphereVy || 0).toFixed(2)} m/s` },
+          ];
+        } else if (mode === 'buoyancy') {
+          metrics = [
+            { label: 'P_probe', value: `${(pProbe / 1000).toFixed(1)} kPa` },
+            { label: 'y_block', value: `${(this.fluids.blockY ?? 0).toFixed(2)} m` },
+            { label: 'Mode', value: mode },
+          ];
+        } else {
+          metrics = [
+            { label: 'P_probe', value: `${(pProbe / 1000).toFixed(1)} kPa` },
+            { label: 'Mode', value: mode },
+          ];
+        }
         break;
       }
       case 'gravity': {
         time = this.gravity.t || 0;
-        const r = Math.hypot(this.gravity.planetX || 0, this.gravity.planetY || 0);
-        const v = Math.hypot(this.gravity.planetVx || 0, this.gravity.planetVy || 0);
-        metrics = [
-          { label: 'r', value: `${r.toFixed(2)} AU` },
-          { label: 'v', value: `${v.toFixed(2)} u/s` },
-          { label: 'Mode', value: this.activeConfig.mode },
-        ];
+        const g: any = this.gravity;
+        if (this.activeConfig.mode === 'twobody') {
+          const sep = Math.hypot((g.x2 || 0) - (g.x1 || 0), (g.y2 || 0) - (g.y1 || 0));
+          const v1 = Math.hypot(g.vx1 || 0, g.vy1 || 0);
+          metrics = [
+            { label: 'Sep r', value: `${sep.toFixed(2)} u` },
+            { label: 'v₁', value: `${v1.toFixed(2)} u/s` },
+            { label: 'Mode', value: 'twobody' },
+          ];
+        } else if (this.activeConfig.mode === 'escape') {
+          const r = Math.hypot(g.px || 0, g.py || 0);
+          const v = Math.hypot(g.pvx || 0, g.pvy || 0);
+          const vEsc = Math.sqrt((2 * (this.activeConfig.escape?.planetMass || 15)) / Math.max(0.1, this.activeConfig.escape?.launchAltitude || 1.2));
+          metrics = [
+            { label: 'r', value: `${r.toFixed(2)} u` },
+            { label: 'v', value: `${v.toFixed(2)} u/s` },
+            { label: 'v_esc', value: `${vEsc.toFixed(2)} u/s` },
+          ];
+        } else {
+          const r = Math.hypot(this.gravity.planetX || 0, this.gravity.planetY || 0);
+          const v = Math.hypot(this.gravity.planetVx || 0, this.gravity.planetVy || 0);
+          metrics = [
+            { label: 'r', value: `${r.toFixed(2)} AU` },
+            { label: 'v', value: `${v.toFixed(2)} u/s` },
+            { label: 'Mode', value: 'kepler' },
+          ];
+        }
         break;
       }
       case 'thermo': {
@@ -1035,8 +1079,9 @@ export class SimulationController {
       case 'semiconductor': {
         time = this.semi.t || 0;
         if (this.activeConfig.mode === 'bjt') {
+          // solveBJT() stores bjtIB in mA; convert to µA for display
           metrics = [
-            { label: 'I_B', value: `${(this.semi.bjtIB || 0).toFixed(1)} µA` },
+            { label: 'I_B', value: `${((this.semi.bjtIB || 0) * 1000).toFixed(1)} µA` },
             { label: 'I_C', value: `${(this.semi.bjtIC || 0).toFixed(2)} mA` },
             { label: 'V_CE', value: `${(this.semi.bjtVCE || 0).toFixed(2)} V` },
           ];
@@ -1062,10 +1107,20 @@ export class SimulationController {
         const sel = this.circuitEngine.elements.find(
           (e) => e.id === this.circuitDiagram.selectedElementId
         );
-        metrics = [
-          { label: 'Elements', value: `${this.circuitEngine.elements.length}` },
-          { label: 'Probe', value: sel ? `${sel.type} (${sel.id})` : 'Click element' },
-        ];
+        if (sel) {
+          const vDiff = typeof sel.getVoltageDiff === 'function' ? sel.getVoltageDiff() : 0;
+          const iCur = typeof sel.getCurrent === 'function' ? sel.getCurrent() : 0;
+          metrics = [
+            { label: 'Probe', value: `${sel.type} (${sel.id})` },
+            { label: 'V', value: `${vDiff.toFixed(2)} V` },
+            { label: 'I', value: `${(iCur * 1000).toFixed(2)} mA` },
+          ];
+        } else {
+          metrics = [
+            { label: 'Elements', value: `${this.circuitEngine.elements.length}` },
+            { label: 'Probe', value: 'Click element' },
+          ];
+        }
         break;
       }
       default:
@@ -1137,25 +1192,32 @@ export class SimulationController {
     } else if (this.activeConfig.type === 'fbd') {
       const cfg = this.activeConfig as FbdConfig;
       const rad = ((cfg.appliedForce.angle + (cfg.surfaceType === 'inclined' ? cfg.inclineAngle : 0)) * Math.PI) / 180;
-      const fLen = Math.min(3.5, Math.max(0.8, cfg.appliedForce.magnitude / 25));
-      const tipX = this.fbd.x + Math.cos(rad) * fLen;
-      const tipY = Math.sin(rad) * fLen;
+      const fLen = Math.min(3.5, Math.max(0.8, cfg.appliedForce.magnitude * 0.08));
+      const baseX = this.fbd.x;
+      const baseY = 0.5;
+      const tipX = baseX + Math.cos(rad) * fLen;
+      const tipY = baseY + Math.sin(rad) * fLen;
       if (Math.hypot(p.x - tipX, p.y - tipY) < 0.9) {
         this.draggingFbdTarget = 'force';
         return;
       }
     } else if (this.activeConfig.type === 'shm') {
+      const eqX = this.activeConfig.systemType === 'spring-mass-horizontal' ? 2.0 : 0;
+      const eqY =
+        this.activeConfig.systemType === 'spring-mass-vertical'
+          ? -2.0 - (this.activeConfig.mass * this.activeConfig.gravity) / Math.max(0.1, this.activeConfig.springK)
+          : 0.5;
       const bobX =
         this.activeConfig.systemType === 'simple-pendulum'
           ? this.activeConfig.length * Math.sin(this.shm.x)
           : this.activeConfig.systemType === 'spring-mass-horizontal'
-            ? 3.0 + this.shm.x
+            ? eqX + this.shm.x
             : 0;
       const bobY =
         this.activeConfig.systemType === 'simple-pendulum'
           ? -this.activeConfig.length * Math.cos(this.shm.x)
           : this.activeConfig.systemType === 'spring-mass-vertical'
-            ? -2.5 + this.shm.x
+            ? eqY + this.shm.x
             : 0.5;
       if (Math.hypot(p.x - bobX, p.y - bobY) < 1.1) {
         this.isDraggingShm = true;
@@ -1243,8 +1305,8 @@ export class SimulationController {
     if (this.draggingFbdTarget === 'force' && this.activeConfig.type === 'fbd') {
       const cfg = structuredClone(this.activeConfig) as FbdConfig;
       const fx = p.x - this.fbd.x;
-      const fy = p.y;
-      const mag = Math.round(Math.max(0, Math.min(100, Math.hypot(fx, fy) * 25)));
+      const fy = p.y - 0.5;
+      const mag = Math.round(Math.max(0, Math.min(200, Math.hypot(fx, fy) / 0.08)));
       let ang = Math.round((Math.atan2(fy, fx) * 180) / Math.PI);
       if (cfg.surfaceType === 'inclined') ang -= cfg.inclineAngle;
       cfg.appliedForce.magnitude = mag;
@@ -1258,9 +1320,10 @@ export class SimulationController {
       if (this.activeConfig.systemType === 'simple-pendulum') {
         this.shm.x = Math.max(-1.3, Math.min(1.3, Math.atan2(p.x, -p.y)));
       } else if (this.activeConfig.systemType === 'spring-mass-horizontal') {
-        this.shm.x = Math.max(-2.5, Math.min(2.5, p.x - 3.0));
+        this.shm.x = Math.max(-2.5, Math.min(2.5, p.x - 2.0));
       } else {
-        this.shm.x = Math.max(-2.5, Math.min(2.5, p.y + 2.5));
+        const eqY = -2.0 - (this.activeConfig.mass * this.activeConfig.gravity) / Math.max(0.1, this.activeConfig.springK);
+        this.shm.x = Math.max(-2.5, Math.min(2.5, p.y - eqY));
       }
       this.shm.v = 0;
       return;
@@ -1285,8 +1348,9 @@ export class SimulationController {
         cfg.gunX = Number(pZ0.x.toFixed(2));
         cfg.gunY = Number(pZ0.y.toFixed(2));
       } else {
-        const ang = (Math.atan2(pZ0.y - cfg.gunY, pZ0.x - cfg.gunX) * 180) / Math.PI;
-        cfg.gunAngle = Math.round(ang);
+        const ang = Math.round((Math.atan2(pZ0.y - cfg.gunY, pZ0.x - cfg.gunX) * 180) / Math.PI);
+        cfg.gunAngle = ang;
+        cfg.launchYaw = ang;
       }
       this.activeConfig = cfg;
       this.em.setConfig(cfg);

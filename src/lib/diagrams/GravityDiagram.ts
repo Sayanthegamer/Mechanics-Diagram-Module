@@ -69,8 +69,9 @@ export class GravityDiagram {
   }
 
   public setConfig(config: GravityConfig): void {
+    const modeChanged = !this.config || this.config.mode !== config.mode;
     this.config = config;
-    this.resetState();
+    if (modeChanged) this.resetState();
   }
 
   public resetState(): void {
@@ -123,10 +124,10 @@ export class GravityDiagram {
       const dx = this.x2 - this.x1;
       const dy = this.y2 - this.y1;
       const distSqr = dx * dx + dy * dy;
-      const dist = Math.sqrt(distSqr);
       const epsilon = 0.15;
       const softDistSqr = distSqr + epsilon * epsilon;
-      const denom = (dist > 1e-6 ? dist : 1e-6) * softDistSqr;
+      // True gradient of softened potential -m1*m2/sqrt(r² + ε²)
+      const denom = Math.pow(softDistSqr, 1.5);
       const G = 1.0;
 
       this.ax1 = (G * this.m2 * dx) / denom;
@@ -265,9 +266,8 @@ export class GravityDiagram {
       const dx = this.x2 - this.x1;
       const dy = this.y2 - this.y1;
       const distSqr = dx * dx + dy * dy;
-      const dist = Math.sqrt(distSqr);
       const softDistSqr = distSqr + epsilon * epsilon;
-      const denom = (dist > 1e-6 ? dist : 1e-6) * softDistSqr;
+      const denom = Math.pow(softDistSqr, 1.5);
 
       this.ax1 = (G * this.m2 * dx) / denom;
       this.ay1 = (G * this.m2 * dy) / denom;

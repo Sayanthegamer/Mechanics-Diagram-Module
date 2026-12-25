@@ -97,6 +97,13 @@ export const App: React.FC = () => {
     setActiveItem(item);
     setConfig(freshConfig);
     setShowGraph(item.hasGraph);
+    if (freshConfig.type === 'thermo' && !['pv-diagram', 'ts-diagram'].includes(graphMode)) {
+      setGraphMode('pv-diagram');
+      controllerRef.current?.setGraphMode('pv-diagram');
+    } else if (freshConfig.type === 'shm' && !['kinematics', 'energy', 'phase-space'].includes(graphMode)) {
+      setGraphMode('kinematics');
+      controllerRef.current?.setGraphMode('kinematics');
+    }
     controllerRef.current?.applyConfig(freshConfig, true, item.id);
   };
 
@@ -239,11 +246,18 @@ export const App: React.FC = () => {
                   onChange={(e) => handleGraphModeChange(e.target.value as GraphMode)}
                   className="h-6 px-2 rounded-md bg-[var(--bg-page)] border border-[var(--border-hairline)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                 >
-                  <option value="kinematics">Kinematics (x, v)</option>
-                  <option value="energy">Energy Conservation</option>
-                  <option value="phase-space">Phase Space Orbit</option>
-                  <option value="pv-diagram">PV Diagram</option>
-                  <option value="ts-diagram">TS Diagram</option>
+                  {config.type === 'shm' ? (
+                    <>
+                      <option value="kinematics">Kinematics (x, v)</option>
+                      <option value="energy">Energy Conservation</option>
+                      <option value="phase-space">Phase Space Orbit</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="pv-diagram">PV Diagram</option>
+                      <option value="ts-diagram">TS Diagram</option>
+                    </>
+                  )}
                 </select>
               )}
             </div>

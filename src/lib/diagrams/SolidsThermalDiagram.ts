@@ -42,7 +42,7 @@ export class SolidsThermalDiagram {
     this.pv = 0;
   }
 
-  // Double-well / anharmonic potential U(x) = D * (0.25*x^4 - 0.8*x^2 + 0.64)
+  // Double-well / anharmonic potential U(x) = D * (0.18*x^4 - 0.72*x^2 + 0.72)
   private potentialU(x: number): number {
     const D = this.config.wellDepth || 10;
     return D * (0.18 * Math.pow(x, 4) - 0.72 * x * x + 0.72);
@@ -69,22 +69,26 @@ export class SolidsThermalDiagram {
         if (this.wavefronts.length > 26) this.wavefronts.shift();
       }
     } else if (this.config.mode === 'potential-well') {
-      // Ensure particle energy matches totalEnergy when starting near rest
+      // Integrate particle in U(x) with symplectic-style energy tracking
       const sub = 6;
       const h = dt / sub;
       for (let i = 0; i < sub; i++) {
         const f = this.forceFromU(this.px) - (this.config.damping || 0) * this.pv;
         this.pv += f * h;
         this.px += this.pv * h;
-        // Clamp to total energy envelope if undamped
+        // Undamped: preserve target totalEnergy without stalling in forbidden region
         if ((this.config.damping || 0) < 0.01) {
           const u = this.potentialU(this.px);
-          const targetK = Math.max(0, this.config.totalEnergy - u);
-          const speed = Math.sqrt(2 * targetK);
-          if (Math.abs(this.pv) > 0.01) {
-            this.pv = Math.sign(this.pv) * (0.9 * Math.abs(this.pv) + 0.1 * speed);
-          } else if (targetK > 0.05) {
-            this.pv = (this.forceFromU(this.px) >= 0 ? 1 : -1) * speed;
+          const targetK = this.config.totalEnergy - u;
+          if (targetK <= 0) {
+            // Reflect cleanly back down the potential slope toward the allowed region
+            const slopeF = this.forceFromU(this.px);
+            this.pv = Math.sign(slopeF || -this.px) * 0.05;
+            this.px += Math.sign(slopeF || -this.px) * 0.005;
+          } else {
+            const speed = Math.sqrt(2 * targetK);
+            const dir = Math.abs(this.pv) > 1e-4 ? Math.sign(this.pv) : Math.sign(this.forceFromU(this.px) || 1);
+            this.pv = dir * speed;
           }
         }
       }
@@ -116,8 +120,8 @@ export class SolidsThermalDiagram {
       const vs = this.config.sourceSpeed;
       const vo = this.config.observerSpeed;
       const mach = vs / v;
-      const fApproach = vs < v ? this.config.sourceFreq * ((v + vo) / (v - vs)) : Infinity;
-      const fRecede = this.config.sourceFreq * ((v - vo) / (v + vs));
+      const fApproach = vs < v && v + vo > 0 ? this.config.sourceFreq * ((v + vo) / (v - vs)) : vs >= v ? Infinity : 0;
+      const fRecede = v - vo > 0 ? this.config.sourceFreq * ((v - vo) / (v + vs)) : 0;
       return [
         { label: 'Mach vs/v', value: `${mach.toFixed(2)} M` },
         { label: 'f_approach', value: isFinite(fApproach) ? `${fApproach.toFixed(0)} Hz` : 'Sonic Boom!' },
@@ -259,11 +263,13 @@ export class SolidsThermalDiagram {
     ctx.lineTo(padX + w1, cy + rodH / 2 + 8);
     ctx.stroke();
 
-    // Animated heat flux dots
-    const speed = Math.max(15, (this.config.tHot - this.config.tCold) / (R1 + R2) * 0.004);
+    // Animated heat flux dots (respect direction of T_H - T_C)
+    const rawFlux = ((this.config.tHot - this.config.tCold) / (R1 + R2)) * 0.004;
+    const speed = Math.abs(rawFlux) < 1e-2 ? 0 : Math.sign(rawFlux) * Math.max(15, Math.min(80, Math.abs(rawFlux)));
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     for (let i = 0; i < 8; i++) {
-      const frac = ((this.time * speed * 0.08 + i / 8) % 1);
+      const rawFrac = (this.time * speed * 0.08 + i / 8) % 1;
+      const frac = rawFrac < 0 ? rawFrac + 1 : rawFrac;
       ctx.beginPath();
       ctx.arc(padX + frac * rodW, cy + Math.sin(i * 2.3) * 18, 3, 0, Math.PI * 2);
       ctx.fill();
@@ -345,8 +351,11 @@ export class SolidsThermalDiagram {
     }
     ctx.stroke();
 
-    // Total mechanical energy horizontal line
-    const ey = toY(this.config.totalEnergy);
+    // Particle on curve
+    const u = this.potentialU(this.px);
+    const kInst = 0.5 * this.pv * this.pv;
+    const eDisplay = (this.config.damping || 0) >= 0.01 ? u + kInst : this.config.totalEnergy;
+    const ey = toY(eDisplay);
     ctx.strokeStyle = '#10b981';
     ctx.setLineDash([5, 4]);
     ctx.lineWidth = 1.6;
@@ -357,15 +366,19 @@ export class SolidsThermalDiagram {
     ctx.setLineDash([]);
     ctx.fillStyle = '#10b981';
     ctx.font = '11px JetBrains Mono, monospace';
-    ctx.fillText(`Total E = ${this.config.totalEnergy.toFixed(1)} J`, padL + 8, ey - 6);
+    ctx.fillText(
+      (this.config.damping || 0) >= 0.01
+        ? `Live E(t) = ${eDisplay.toFixed(1)} J`
+        : `Total E = ${eDisplay.toFixed(1)} J`,
+      padL + 8,
+      Math.max(padT + 12, ey - 6)
+    );
 
-    // Particle on curve
-    const u = this.potentialU(this.px);
     const pxScr = toX(this.px);
     const pyScr = toY(u);
 
-    // Kinetic energy vertical bar from U(x) up to E
-    if (this.config.totalEnergy > u) {
+    // Kinetic energy vertical bar from U(x) up to displayed energy line
+    if (eDisplay > u) {
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -403,20 +416,40 @@ export class SolidsThermalDiagram {
 
     if (this.config.mode === 'stress-strain') {
       // Canonical ductile metal stress-strain curve
+      const p0 = { x: padL, y: 10 + ph };
+      const p1 = { x: padL + pw * 0.25, y: 10 + ph * 0.38 }; // Proportional / yield (~250 MPa)
+      const p2 = { x: padL + pw * 0.45, y: 10 + ph * 0.14 }; // Control point
+      const p3 = { x: padL + pw * 0.72, y: 10 + ph * 0.18 }; // UTS (~420 MPa)
+      const p4 = { x: padL + pw * 0.88, y: 10 + ph * 0.34 }; // Fracture
       ctx.strokeStyle = '#0ea5e9';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(padL, 10 + ph);
-      ctx.lineTo(padL + pw * 0.25, 10 + ph * 0.38); // Proportional / elastic
-      ctx.quadraticCurveTo(padL + pw * 0.45, 10 + ph * 0.14, padL + pw * 0.72, 10 + ph * 0.18); // UTS
-      ctx.lineTo(padL + pw * 0.88, 10 + ph * 0.34); // Fracture
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.quadraticCurveTo(p2.x, p2.y, p3.x, p3.y);
+      ctx.lineTo(p4.x, p4.y);
       ctx.stroke();
 
       const stressMPa = (this.config.appliedLoad * 1000) / Math.max(1, this.config.wireArea);
-      const frac = Math.min(0.88, (stressMPa / 420) * 0.88);
+      let dotX = p0.x;
+      let dotY = p0.y;
+      if (stressMPa <= 250) {
+        const t = Math.max(0, stressMPa / 250);
+        dotX = p0.x + (p1.x - p0.x) * t;
+        dotY = p0.y + (p1.y - p0.y) * t;
+      } else if (stressMPa <= 420) {
+        const t = (stressMPa - 250) / (420 - 250);
+        const omt = 1 - t;
+        dotX = omt * omt * p1.x + 2 * omt * t * p2.x + t * t * p3.x;
+        dotY = omt * omt * p1.y + 2 * omt * t * p2.y + t * t * p3.y;
+      } else {
+        const t = Math.min(1, (stressMPa - 420) / 180);
+        dotX = p3.x + (p4.x - p3.x) * t;
+        dotY = p3.y + (p4.y - p3.y) * t;
+      }
       ctx.fillStyle = '#f43f5e';
       ctx.beginPath();
-      ctx.arc(padL + pw * frac, 10 + ph - Math.min(0.82, (stressMPa / 420) * 0.82) * ph, 5, 0, Math.PI * 2);
+      ctx.arc(dotX, dotY, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = text;
       ctx.font = '10px JetBrains Mono, monospace';
@@ -448,22 +481,49 @@ export class SolidsThermalDiagram {
       ctx.font = '10px JetBrains Mono, monospace';
       ctx.fillText(`Steady-State Temperature Gradient T(x)  |  Junction T_J = ${tJ.toFixed(1)}°C`, padL + 8, 22);
     } else if (this.config.mode === 'doppler') {
-      // Observed frequency vs source speed
+      // Observed frequency vs source speed (including observer speed v_o and Mach 1 asymptote)
       const v = this.config.waveSpeed;
+      const vo = this.config.observerSpeed;
+      const maxVs = 420;
+      const maxF = Math.max(1, this.config.sourceFreq * 4);
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      for (let vs = 0; vs <= 300; vs += 5) {
-        const fApp = this.config.sourceFreq * (v / (v - vs));
-        const x = padL + (vs / 300) * pw;
-        const y = 10 + ph - Math.min(1, fApp / (this.config.sourceFreq * 4)) * ph;
-        if (vs === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      let started = false;
+      for (let vs = 0; vs < v - 2; vs += 3) {
+        const fApp = Math.max(0, this.config.sourceFreq * ((v + vo) / (v - vs)));
+        const x = padL + (vs / maxVs) * pw;
+        const y = 10 + ph - Math.min(1, fApp / maxF) * ph;
+        if (!started) {
+          ctx.moveTo(x, y);
+          started = true;
+        } else ctx.lineTo(x, y);
       }
       ctx.stroke();
+
+      // Mach 1 vertical asymptote line
+      const machX = padL + (v / maxVs) * pw;
+      ctx.strokeStyle = isDark ? 'rgba(244,63,94,0.45)' : 'rgba(244,63,94,0.55)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(machX, 10);
+      ctx.lineTo(machX, 10 + ph);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Active source speed marker
+      if (this.config.sourceSpeed < v - 2) {
+        const curF = Math.max(0, this.config.sourceFreq * ((v + vo) / (v - this.config.sourceSpeed)));
+        const cx = padL + (Math.min(maxVs, Math.max(0, this.config.sourceSpeed)) / maxVs) * pw;
+        const cy = 10 + ph - Math.min(1, curF / maxF) * ph;
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = text;
       ctx.font = '10px JetBrains Mono, monospace';
-      ctx.fillText("Approaching Frequency f' = f · v/(v - v_s)  (asymptote at Mach 1)", padL + 8, 22);
+      ctx.fillText(`Approaching f' = f·(v+v_o)/(v-v_s)  |  Mach 1 at ${v} m/s`, padL + 8, 22);
     } else {
       // Force F(x) = -dU/dx
       ctx.strokeStyle = '#f43f5e';

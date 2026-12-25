@@ -38,6 +38,7 @@ export class RotationDiagram {
   public setConfig(config: RotationConfig): void {
     const modeChanged = this.config.mode !== config.mode;
     const prevR = this.config.armRadius;
+    const IoldBefore = this.computeInertia(prevR);
     this.config = config;
 
     if (modeChanged) {
@@ -47,12 +48,12 @@ export class RotationDiagram {
 
     // Conservation of angular momentum when armRadius changes with zero external torque
     if (config.mode === 'torque-angular' && Math.abs(config.armRadius - prevR) > 1e-4) {
-      const Iold = this.computeInertia(prevR);
       const Inew = this.computeInertia(config.armRadius);
       if (Math.abs(config.appliedTorque) < 0.05 && Inew > 1e-4) {
-        this.omega = (Iold * this.omega) / Inew;
+        this.omega = (IoldBefore * this.omega) / Inew;
       }
       this.prevArmRadius = config.armRadius;
+      this.angularMomentum = Inew * this.omega;
     }
   }
 
@@ -108,7 +109,8 @@ export class RotationDiagram {
     } else if (this.config.mode === 'torque-angular') {
       const I = this.computeInertia(this.config.armRadius);
       const alpha = this.config.appliedTorque / I;
-      this.omega = Math.max(-25, Math.min(25, this.omega + alpha * dt));
+      // Allow higher cap so angular momentum L stays conserved when armRadius is pulled inward
+      this.omega = Math.max(-100, Math.min(100, this.omega + alpha * dt));
       this.angle += this.omega * dt;
       this.angularMomentum = I * this.omega;
       const ke = 0.5 * I * this.omega * this.omega;
@@ -251,14 +253,14 @@ export class RotationDiagram {
 
       // Velocity vectors at top (2v), center (v), bottom (0)
       if (this.config.showVelocityVectors && b.v > 0.1) {
-        const vScale = Math.min(48, b.v * 4.5);
+        const vScale = Math.min(34, b.v * 3.8);
         const ux = Math.cos(slopeAngle);
         const uy = Math.sin(slopeAngle);
         this.drawMiniArrow(ctx, bx, by, bx + ux * vScale, by + uy * vScale, '#10b981');
-        // Top point velocity = 2v
+        // Top point velocity = 2v (pure rolling without slipping)
         const tx = bx + Math.sin(slopeAngle) * radPx;
         const ty = by - Math.cos(slopeAngle) * radPx;
-        this.drawMiniArrow(ctx, tx, ty, tx + ux * vScale * 1.6, ty + uy * vScale * 1.6, '#f59e0b');
+        this.drawMiniArrow(ctx, tx, ty, tx + ux * vScale * 2.0, ty + uy * vScale * 2.0, '#f59e0b');
       }
 
       // Finish time or speed tag
@@ -388,18 +390,27 @@ export class RotationDiagram {
     ctx.lineTo(rampLen / 2, 0);
     ctx.stroke();
 
-    // Check toppling condition
+    // Check toppling vs sliding condition (must match telemetry)
     const tanTheta = Math.tan(thetaRad);
+    const tanTopple = this.config.blockWidth / Math.max(0.2, this.config.blockHeight);
+    const toppleDeg = (Math.atan(tanTopple) * 180) / Math.PI;
+    const slideDeg = (Math.atan(this.config.mu) * 180) / Math.PI;
+    const isToppling = tanTheta > tanTopple && (tanTheta <= this.config.mu || toppleDeg < slideDeg);
+    const isSliding = tanTheta > this.config.mu && !isToppling;
     const shiftX = (this.config.blockHeight / 2) * tanTheta * scale; // Normal force shift toward downhill edge
-    const isToppling = tanTheta > this.config.blockWidth / Math.max(0.2, this.config.blockHeight);
     const tiltAnim = isToppling ? Math.min(0.45, ((this.time * 1.4) % 1.2) * 0.45) : 0;
+    const slideOffset = isSliding ? -(((this.time * 55) % (rampLen * 0.35))) : 0;
 
-    // Draw block (pivot around downhill bottom-left corner if toppling)
+    // Draw block (pivot around downhill bottom-left corner if toppling, translate downhill if sliding)
     ctx.save();
-    ctx.translate(-bw / 2, 0);
+    ctx.translate(-bw / 2 + slideOffset, 0);
     ctx.rotate(-tiltAnim);
-    ctx.fillStyle = isToppling ? 'rgba(244, 63, 94, 0.22)' : 'rgba(14, 165, 233, 0.22)';
-    ctx.strokeStyle = isToppling ? '#f43f5e' : '#0ea5e9';
+    ctx.fillStyle = isToppling
+      ? 'rgba(244, 63, 94, 0.22)'
+      : isSliding
+        ? 'rgba(245, 158, 11, 0.22)'
+        : 'rgba(14, 165, 233, 0.22)';
+    ctx.strokeStyle = isToppling ? '#f43f5e' : isSliding ? '#f59e0b' : '#0ea5e9';
     ctx.lineWidth = 2;
     ctx.fillRect(0, -bh, bw, bh);
     ctx.strokeRect(0, -bh, bw, bh);
@@ -413,10 +424,10 @@ export class RotationDiagram {
 
     // Normal force N shifted by x = (h/2) tan(theta)
     const clampedShift = Math.min(bw / 2, shiftX);
-    this.drawMiniArrow(ctx, -clampedShift, 0, -clampedShift, -68, '#10b981');
+    this.drawMiniArrow(ctx, slideOffset - clampedShift, 0, slideOffset - clampedShift, -68, '#10b981');
     ctx.fillStyle = '#10b981';
     ctx.font = '11px JetBrains Mono, monospace';
-    ctx.fillText('N', -clampedShift + 8, -56);
+    ctx.fillText('N', slideOffset - clampedShift + 8, -56);
 
     // Friction force up the incline
     this.drawMiniArrow(ctx, 0, -2, 56, -2, '#f59e0b');

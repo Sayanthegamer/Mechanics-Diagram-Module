@@ -26,8 +26,9 @@ export class ShmDiagram {
   }
 
   public setConfig(config: ShmConfig): void {
+    const typeChanged = !this.config || this.config.systemType !== config.systemType;
     this.config = config;
-    this.resetState();
+    if (typeChanged) this.resetState();
   }
 
   public resetState(): void {
@@ -68,7 +69,7 @@ export class ShmDiagram {
         accel = (-k * x - b * v + Fd * Math.cos(wd * t)) / m;
       } else if (systemType === 'simple-pendulum') {
         const L = length;
-        accel = (-(m * g * L * Math.sin(x)) - b * L * L * v + Fd * Math.cos(wd * t)) / (m * L * L);
+        accel = (-(m * g * L * Math.sin(x)) - b * L * L * v + Fd * L * Math.cos(wd * t)) / (m * L * L);
       }
       return [v, accel];
     };
@@ -99,7 +100,7 @@ export class ShmDiagram {
         const L = length;
         const gravityTorque = -m * g * L * Math.sin(this.x);
         const dampingTorque = -b * L * L * this.v;
-        const drivingTorque = Fd * Math.cos(wd * this.t);
+        const drivingTorque = Fd * L * Math.cos(wd * this.t);
         const MoI = m * L * L;
 
         a = (gravityTorque + dampingTorque + drivingTorque) / MoI;
@@ -355,16 +356,16 @@ export class ShmDiagram {
     this.pc.ctx.fillText(`${m}kg`, sBob.x, sBob.y);
     this.pc.ctx.restore();
 
-    // Velocity vector (tangential to path)
-    const vecScale = 0.5;
+    // Velocity vector (tangential to path, using linear speed v * L)
+    const vecScale = 0.25;
     if (Math.abs(this.v) > 0.05) {
-      // Tangential velocity vector: dx = v * cos(theta), dy = v * sin(theta)
-      const tangentX = this.v * Math.cos(theta);
-      const tangentY = this.v * Math.sin(theta);
+      const linearV = this.v * L;
+      const tangentX = linearV * Math.cos(theta);
+      const tangentY = linearV * Math.sin(theta);
       this.pc.drawArrow(
         bobX, bobY,
         bobX + tangentX * vecScale, bobY + tangentY * vecScale,
-        '#10b981', `v = ${(this.v * L).toFixed(2)}m/s`
+        '#10b981', `v = ${linearV.toFixed(2)}m/s`
       );
     }
   }

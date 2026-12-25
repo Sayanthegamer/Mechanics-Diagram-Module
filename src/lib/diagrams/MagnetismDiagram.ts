@@ -60,20 +60,23 @@ export class MagnetismDiagram {
       const subSteps = 6;
       const h = dt / subSteps;
       for (let s = 0; s < subSteps; s++) {
-        let ax = 0;
-        let ay = 0;
         if (Math.abs(this.px) < gapHalf) {
-          // Accelerating electric field in gap always aligned with vx
+          // Accelerating electric field in gap aligned with particle motion
           const dir = this.vx >= 0 ? 1 : -1;
-          ax = dir * (this.config.deeVoltage || 12) * 18 / m;
+          const ax = (dir * (this.config.deeVoltage || 12) * 18) / m;
+          this.vx += ax * h;
         } else {
-          // Uniform B-field Lorentz force inside Dees
+          // Uniform B-field into page (×): v × B for +q moving +x points +y (CCW rotation)
+          // Exact 2D rotation conserves kinetic energy inside the Dees
           const omega = (q * B * 2.2) / m;
-          ax = omega * this.vy;
-          ay = -omega * this.vx;
+          const dTheta = omega * h;
+          const cos = Math.cos(dTheta);
+          const sin = Math.sin(dTheta);
+          const nvx = this.vx * cos - this.vy * sin;
+          const nvy = this.vx * sin + this.vy * cos;
+          this.vx = nvx;
+          this.vy = nvy;
         }
-        this.vx += ax * h;
-        this.vy += ay * h;
         this.px += this.vx * h;
         this.py += this.vy * h;
       }
@@ -95,8 +98,9 @@ export class MagnetismDiagram {
       const q = this.config.charge || 1;
       const m = Math.max(0.5, this.config.mass || 1);
 
-      // Net vertical force F_y = q(E - v B)
-      const ay = (q * (E - v * B) * 18) / m;
+      // Top plate (+), bottom plate (-) => E points -y; B into page (×) => v × B points +y
+      // Net vertical force F_y = q(vB - E)
+      const ay = (q * (v * B - E) * 18) / m;
       this.vsVy += ay * dt;
       this.vsX += v * 28 * dt;
       this.vsY += this.vsVy * dt;
@@ -116,12 +120,12 @@ export class MagnetismDiagram {
       const m = Math.max(0.5, this.config.mass);
       const B = Math.max(0.2, this.config.bField);
       const r = Math.hypot(this.px, this.py);
-      const freq = (Math.abs(this.config.charge) * B) / (2 * Math.PI * m);
+      const freq = (Math.abs(this.config.charge) * B * 2.2) / (2 * Math.PI * m);
       const ke = 0.5 * m * (this.vx * this.vx + this.vy * this.vy) / 1000;
       return [
-        { label: 'f_c = qB/2πm', value: `${freq.toFixed(2)} Hz` },
-        { label: 'Orbit r', value: `${r.toFixed(0)} mm` },
-        { label: 'Kinetic E', value: `${ke.toFixed(1)} keV` },
+        { label: 'f_c = qB/2πm', value: `${freq.toFixed(2)} rad/2πs` },
+        { label: 'Orbit r', value: `${r.toFixed(0)} px` },
+        { label: 'Kinetic E', value: `${ke.toFixed(1)} a.u.` },
       ];
     } else if (this.config.mode === 'velocity-selector') {
       const vSelect = this.config.eField / Math.max(0.1, this.config.bField);
@@ -395,26 +399,53 @@ export class MagnetismDiagram {
       ctx.font = '10px JetBrains Mono, monospace';
       ctx.fillText('Cyclotron Kinetic Energy Staircase K(t) — steps up on every gap crossing', padL + 8, 22);
     } else if (this.config.mode === 'velocity-selector') {
-      // Force vs v line F_y = q(E - vB)
-      const vSelect = this.config.eField / Math.max(0.1, this.config.bField);
-      const maxV = 15;
+      // Actual Lorentz force line F_y(v) = q(vB - E)
+      const q = this.config.charge || 1;
+      const E = this.config.eField;
+      const B = Math.max(0.1, this.config.bField);
+      const vSelect = E / B;
+      const maxV = Math.max(15, vSelect * 1.35, this.config.particleSpeed * 1.1);
+      const f0 = q * (0 * B - E);
+      const fMax = q * (maxV * B - E);
+      const maxAbsF = Math.max(1, Math.abs(f0), Math.abs(fMax));
+      const yForF = (f: number) => 10 + ph * 0.5 - (f / maxAbsF) * ph * 0.42;
+
+      // Zero-force reference line
+      ctx.strokeStyle = isDark ? 'rgba(237,237,237,0.12)' : 'rgba(23,23,23,0.12)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padL, 10 + ph * 0.5);
+      ctx.lineTo(padL + pw, 10 + ph * 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       ctx.strokeStyle = '#0ea5e9';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(padL, 10 + ph * 0.15);
-      ctx.lineTo(padL + pw, 10 + ph * 0.85);
+      ctx.moveTo(padL, yForF(f0));
+      ctx.lineTo(padL + pw, yForF(fMax));
       ctx.stroke();
 
       // Zero crossing at v = E/B
-      const vx = padL + (Math.min(maxV, vSelect) / maxV) * pw;
-      ctx.fillStyle = '#10b981';
+      if (vSelect >= 0 && vSelect <= maxV) {
+        const vx = padL + (vSelect / maxV) * pw;
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(vx, yForF(0), 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Current particle speed operating point
+      const curF = q * (this.config.particleSpeed * B - E);
+      const cx = padL + (Math.min(maxV, Math.max(0, this.config.particleSpeed)) / maxV) * pw;
+      ctx.fillStyle = '#f43f5e';
       ctx.beginPath();
-      ctx.arc(vx, 10 + ph * 0.5, 5, 0, Math.PI * 2);
+      ctx.arc(cx, yForF(curF), 4.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = text;
       ctx.font = '10px JetBrains Mono, monospace';
-      ctx.fillText(`Net Lorentz Force F_y(v) = q(E - vB)  |  Zero at v = E/B = ${vSelect.toFixed(2)} m/s`, padL + 8, 22);
+      ctx.fillText(`Net Lorentz Force F_y(v) = q(vB - E)  |  Zero at v = E/B = ${vSelect.toFixed(2)} m/s`, padL + 8, 22);
     } else {
       // Force per unit length vs separation d (1/d hyperbola)
       ctx.strokeStyle = '#10b981';

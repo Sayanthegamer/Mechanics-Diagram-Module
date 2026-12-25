@@ -15,6 +15,8 @@ export class SemiLogicDiagram {
   // Interaction / Dragging States
   public draggingNodeId: string | null = null;
   public dragOffset: { x: number; y: number } = { x: 0, y: 0 };
+  private dragStartScreen: { x: number; y: number } | null = null;
+  private dragNodeMoved = false;
   public wiringSourceNodeId: string | null = null;
   public wiringStartPin: { x: number; y: number } | null = null;
   public mousePos: { x: number; y: number } | null = null; // in screen coordinates
@@ -485,13 +487,10 @@ export class SemiLogicDiagram {
       const radius = 25 * (this.pc.scale / 50); // bounding radius
       const dist = Math.sqrt((sx - sPos.x) ** 2 + (sy - sPos.y) ** 2);
       if (dist < radius) {
-        // Toggle SWITCH state immediately on click
-        if (node.type === 'SWITCH') {
-          node.output = !node.output;
-          this.sim.tick(0.016); // force propagation
-        }
         this.selectedNodeId = node.id;
         this.draggingNodeId = node.id;
+        this.dragStartScreen = { x: sx, y: sy };
+        this.dragNodeMoved = false;
         const gridPos = this.toGrid(sx, sy);
         this.dragOffset = { x: node.x - gridPos.x, y: node.y - gridPos.y };
         return true;
@@ -523,6 +522,9 @@ export class SemiLogicDiagram {
 
     // 1. Handle node dragging
     if (this.draggingNodeId) {
+      if (this.dragStartScreen && Math.hypot(sx - this.dragStartScreen.x, sy - this.dragStartScreen.y) >= 4) {
+        this.dragNodeMoved = true;
+      }
       const node = this.sim.nodes.find(n => n.id === this.draggingNodeId);
       if (node) {
         const gridPos = this.toGrid(sx, sy);
@@ -570,6 +572,15 @@ export class SemiLogicDiagram {
   }
 
   public handleMouseUp(sx: number, sy: number): void {
+    // Toggle SWITCH only on a clean click (not a drag)
+    if (this.draggingNodeId && !this.dragNodeMoved) {
+      const node = this.sim.nodes.find(n => n.id === this.draggingNodeId);
+      if (node && node.type === 'SWITCH') {
+        node.output = !node.output;
+        this.sim.tick(0.016);
+      }
+    }
+
     // 1. Handle finishing wire connection
     if (this.wiringSourceNodeId && this.wiringStartPin) {
       const pin = this.getPinAtScreenPos(sx, sy);
@@ -581,6 +592,8 @@ export class SemiLogicDiagram {
 
     // Reset interaction states
     this.draggingNodeId = null;
+    this.dragStartScreen = null;
+    this.dragNodeMoved = false;
     this.wiringSourceNodeId = null;
     this.wiringStartPin = null;
   }

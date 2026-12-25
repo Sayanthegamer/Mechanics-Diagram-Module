@@ -34,8 +34,9 @@ export class EmiDiagram {
   public isDraggingMagnet: boolean = false;
   private dragStartX: number = 0;
 
-  // Electron animation phase
+  // Electron & transformer flux animation phases
   private electronPhase: number = 0;
+  private fluxPhase: number = 0;
 
   constructor(pc: PhysicsCanvas) {
     this.pc = pc;
@@ -101,8 +102,9 @@ export class EmiDiagram {
       this.history.shift();
     }
 
-    // Update electron flows
+    // Update electron & magnetic flux phases smoothly
     this.electronPhase += this.current * dt * 5.0;
+    this.fluxPhase += Math.cos(this.x) * dt * 5.0;
   }
 
   private stepRails(dt: number): void {
@@ -214,10 +216,10 @@ export class EmiDiagram {
       }
     }
 
-    // Dynamic Faraday/Lenz Induction output
+    // Dynamic Faraday/Lenz Induction output (ε = -dΦ/dt)
     const dPhiDx = getDPhiDx(this.x);
     this.flux = C / Math.pow(Rc * Rc + this.x * this.x, 1.5);
-    this.emf = -dPhiDx * this.v * 5.0; // scale factor for UI visuals
+    this.emf = -dPhiDx * this.v;
     this.current = this.emf / 1.0; // Resistance is 1.0 Ohm
     this.pMech = 0;
     this.pHeat = this.current * this.current;
@@ -553,7 +555,7 @@ export class EmiDiagram {
     ctx.strokeStyle = isDark ? '#b45309' : '#d97706';
     ctx.lineWidth = 4;
     for (let i = 0; i < coilTurns; i++) {
-      const cx = -coilWidth / 2 + (i / (coilTurns - 1)) * coilWidth;
+      const cx = -coilWidth / 2 + (i / Math.max(1, coilTurns - 1)) * coilWidth;
       const screenCoilTop = this.pc.toScreen(cx, coilRadius);
       const screenCoilBottom = this.pc.toScreen(cx, -coilRadius);
 
@@ -794,13 +796,11 @@ export class EmiDiagram {
     }
     ctx.stroke();
 
-    // 4. Glowing Flux Particles
-    const fluxDir = Math.cos(this.x);
+    // 4. Glowing Flux Particles (smoothly integrated fluxPhase)
     const particleCount = 20;
     ctx.fillStyle = '#60a5fa';
     for (let i = 0; i < particleCount; i++) {
-      const speed = fluxDir * 5;
-      let s = (i * 24 / particleCount + this.electronPhase * speed) % 24;
+      let s = (i * 24 / particleCount + this.fluxPhase) % 24;
       if (s < 0) s += 24;
       
       let px, py;

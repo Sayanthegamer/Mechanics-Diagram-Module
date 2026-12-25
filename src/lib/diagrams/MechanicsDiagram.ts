@@ -129,8 +129,9 @@ export class MechanicsDiagram {
       this.circularOmega = circular.speed / circular.radius;
       this.circularX = circular.radius * Math.cos(this.circularAngle);
       this.circularY = circular.radius * Math.sin(this.circularAngle);
-      this.circularVx = circular.speed;
-      this.circularVy = 0;
+      // Tangential velocity perpendicular to radius vector
+      this.circularVx = -circular.speed * Math.sin(this.circularAngle);
+      this.circularVy = circular.speed * Math.cos(this.circularAngle);
       this.circularIsSlack = false;
     }
   }
@@ -241,10 +242,11 @@ export class MechanicsDiagram {
       const Fdrive = massB * g - Fg_parallel_A;
       const Ff_max = mu * Fn_A;
 
-      if (this.pulleyVel === 0) {
+      if (Math.abs(this.pulleyVel) < 0.001) {
         // Static friction check
         if (Math.abs(Fdrive) <= Ff_max) {
           a = 0;
+          this.pulleyVel = 0;
         } else {
           // Slide
           const Ff = -Math.sign(Fdrive) * Ff_max;
@@ -256,7 +258,11 @@ export class MechanicsDiagram {
         a = (Fdrive + Ff) / (massA + massB);
       }
 
+      const prevVel = this.pulleyVel;
       this.pulleyVel += a * dt;
+      if (prevVel * this.pulleyVel < 0 && Math.abs(Fdrive) <= Ff_max) {
+        this.pulleyVel = 0;
+      }
       this.pulleyDisp += this.pulleyVel * dt;
 
       const pulleyRadius = 0.4;
@@ -320,9 +326,9 @@ export class MechanicsDiagram {
     const minDist = this.radiusA + this.radiusB;
 
     if (dist <= minDist) {
-      // Normal unit vector pointing from A to B
-      const nx = dx / dist;
-      const ny = dy / dist;
+      // Guard against identical overlap causing NaN normal
+      const nx = dist > 1e-6 ? dx / dist : 1;
+      const ny = dist > 1e-6 ? dy / dist : 0;
 
       // Tangent unit vector
       const tx = -ny;
@@ -431,7 +437,7 @@ export class MechanicsDiagram {
     this.pc.ctx.save();
     this.pc.ctx.strokeStyle = this.pc.theme === 'dark' ? '#888' : '#444';
     this.pc.ctx.lineWidth = 4;
-    const sStart = this.pc.toScreen(-2, 0);
+    const sStart = this.pc.toScreen(-5.5, 0);
     const sEnd = this.pc.toScreen(12, 0);
     this.pc.ctx.beginPath();
     this.pc.ctx.moveTo(sStart.x, sStart.y);

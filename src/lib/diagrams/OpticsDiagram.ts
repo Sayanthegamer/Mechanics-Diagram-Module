@@ -47,13 +47,14 @@ export class OpticsDiagram {
     const i = (iDeg * Math.PI) / 180;
     const A = (Adeg * Math.PI) / 180;
     const sinR1 = Math.sin(i) / n;
-    if (Math.abs(sinR1) > 1) return { tir: true, r1: 0, r2: 0, e: 0, delta: 0, deltaMin: 0 };
+    if (Math.abs(sinR1) > 1) return { tir: true, r1: 0, r2: 0, e: NaN, delta: NaN, deltaMin: NaN };
     const r1 = Math.asin(sinR1);
     const r2 = A - r1;
     const sinE = n * Math.sin(r2);
-    const deltaMin = (2 * Math.asin(Math.min(1, n * Math.sin(A / 2))) - A) * (180 / Math.PI);
+    const sinHalf = n * Math.sin(A / 2);
+    const deltaMin = sinHalf <= 1 ? (2 * Math.asin(sinHalf) - A) * (180 / Math.PI) : NaN;
     if (Math.abs(sinE) > 1) {
-      return { tir: true, r1: (r1 * 180) / Math.PI, r2: (r2 * 180) / Math.PI, e: 90, delta: 180 - 2 * iDeg, deltaMin };
+      return { tir: true, r1: (r1 * 180) / Math.PI, r2: (r2 * 180) / Math.PI, e: NaN, delta: NaN, deltaMin };
     }
     const e = Math.asin(sinE);
     const delta = ((i + e - A) * 180) / Math.PI;
@@ -93,8 +94,8 @@ export class OpticsDiagram {
       const sol = this.getPrismDeviation(this.config.incidentAngle, this.config.prismAngle, this.config.prismN);
       return [
         { label: 'Emergent e', value: sol.tir ? 'TIR inside' : `${sol.e.toFixed(1)}°` },
-        { label: 'Deviation δ', value: `${sol.delta.toFixed(1)}°` },
-        { label: 'Min δ_m', value: `${sol.deltaMin.toFixed(1)}°` },
+        { label: 'Deviation δ', value: isFinite(sol.delta) ? `${sol.delta.toFixed(1)}°` : 'N/A (TIR)' },
+        { label: 'Min δ_m', value: isFinite(sol.deltaMin) ? `${sol.deltaMin.toFixed(1)}°` : 'None (A>2θ_c)' },
       ];
     }
   }
@@ -220,6 +221,12 @@ export class OpticsDiagram {
       } else {
         this.drawRayArrow(ctx, cx, cy, ix, cy - ih, '#f43f5e');
       }
+    } else {
+      // Object at focal point of mirror: parallel outgoing reflected rays leftward
+      this.drawRayArrow(ctx, ox, cy - oh, cx, cy - oh, '#38bdf8');
+      this.drawRayArrow(ctx, cx, cy - oh, cx - 220, cy - oh, '#38bdf8');
+      this.drawRayArrow(ctx, ox, cy - oh, cx, cy, '#f43f5e');
+      this.drawRayArrow(ctx, cx, cy, cx - 220, cy + (220 * oh) / Math.max(1, Math.abs(u) * pxPerCm), '#f43f5e');
     }
   }
 
@@ -305,6 +312,12 @@ export class OpticsDiagram {
       } else {
         this.drawRayArrow(ctx, cx, cy, ix, cy - ih, '#f43f5e');
       }
+    } else {
+      // Object at focal point of lens: parallel outgoing refracted rays rightward
+      this.drawRayArrow(ctx, ox, cy - oh, cx, cy - oh, '#38bdf8');
+      this.drawRayArrow(ctx, cx, cy - oh, cx + 220, cy - oh, '#38bdf8');
+      this.drawRayArrow(ctx, ox, cy - oh, cx, cy, '#f43f5e');
+      this.drawRayArrow(ctx, cx, cy, cx + 220, cy + (220 * oh) / Math.max(1, Math.abs(u) * pxPerCm), '#f43f5e');
     }
   }
 
@@ -455,10 +468,27 @@ export class OpticsDiagram {
       const sol = this.getPrismDeviation(this.config.incidentAngle, this.config.prismAngle, n);
       const r1Rad = (sol.r1 * Math.PI) / 180;
       const insideDir = A / 2 - r1Rad; // pointing rightward inside prism
-      const p2 = { x: cx + (cx - p1.x), y: p1.y + Math.tan(insideDir) * 2 * (cx - p1.x) };
+      const dxIn = Math.cos(insideDir);
+      const dyIn = Math.sin(insideDir);
+      const tanHalfA = Math.tan(A / 2);
+      // Intersect internal ray with the right face: x = cx + (y - apex.y) * tan(A/2)
+      const denomR = dxIn - dyIn * tanHalfA;
+      let tExit = Math.abs(denomR) > 1e-5
+        ? (cx + (p1.y - apex.y) * tanHalfA - p1.x) / denomR
+        : 2 * (cx - p1.x);
+      let hitBase = false;
+      if (dyIn > 1e-5) {
+        const tBase = (rightBase.y - p1.y) / dyIn;
+        if (tBase > 0 && (tExit <= 0 || tBase < tExit)) {
+          tExit = tBase;
+          hitBase = true;
+        }
+      }
+      tExit = Math.max(1, tExit);
+      const p2 = { x: p1.x + tExit * dxIn, y: p1.y + tExit * dyIn };
 
       this.drawRayArrow(ctx, p1.x, p1.y, p2.x, p2.y, s.color);
-      if (!sol.tir) {
+      if (!sol.tir && !hitBase) {
         const rightNormalAngle = -A / 2;
         const eRad = (sol.e * Math.PI) / 180;
         const outDir = rightNormalAngle + eRad;
@@ -563,6 +593,20 @@ export class OpticsDiagram {
         prevY = y;
       }
       ctx.stroke();
+      // Active (|u|, v) operating point marker
+      const uCur = Math.abs(this.config.objectDistance);
+      const invVCur = this.config.mode === 'mirror' ? 1 / f - 1 / (-uCur) : 1 / f + 1 / (-uCur);
+      if (Math.abs(invVCur) >= 0.008) {
+        const vCur = 1 / invVCur;
+        if (Math.abs(vCur) <= 80 && uCur >= 2 && uCur <= 60) {
+          const mx = padL + (uCur / 60) * pw;
+          const my = 10 + ph / 2 - (vCur / 80) * (ph / 2);
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(mx, my, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.fillStyle = text;
       ctx.font = '10px JetBrains Mono, monospace';
       ctx.fillText(`Image distance v vs Object distance |u| (f = ${f.toFixed(0)} cm)`, padL + 8, 22);

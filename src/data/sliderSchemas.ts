@@ -47,9 +47,13 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
         ...(config.surfaceType === 'inclined'
           ? [{ kind: 'slider' as const, label: 'Incline angle', path: 'inclineAngle', min: 5, max: 60, step: 1, unit: '°', digits: 0 }]
           : []),
-        { kind: 'slider', label: 'Friction μ', path: 'mu', min: 0, max: 1.0, step: 0.05, digits: 2 },
+        ...(config.surfaceType !== 'suspended'
+          ? [{ kind: 'slider' as const, label: 'Friction μ', path: 'mu', min: 0, max: 1.0, step: 0.05, digits: 2 }]
+          : []),
         { kind: 'slider', label: 'Applied force', path: 'appliedForce.magnitude', min: 0, max: 200, step: 2, unit: ' N', digits: 0 },
-        { kind: 'slider', label: 'Force angle', path: 'appliedForce.angle', min: -60, max: 60, step: 5, unit: '°', digits: 0 },
+        ...(config.surfaceType !== 'suspended'
+          ? [{ kind: 'slider' as const, label: 'Force angle', path: 'appliedForce.angle', min: -60, max: 60, step: 5, unit: '°', digits: 0 }]
+          : []),
         { kind: 'toggle', label: 'Show force components', path: 'showComponents' },
         { kind: 'toggle', label: 'Show grid', path: 'showGrid' },
       ];
@@ -161,8 +165,8 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
       if (config.mode === 'buoyancy') {
         return [
           { kind: 'slider', label: 'Fluid density ρ', path: 'buoyancy.fluidDensity', min: 500, max: 2000, step: 50, unit: ' kg/m³', digits: 0 },
-          { kind: 'slider', label: 'Block mass', path: 'buoyancy.blockMass', min: 100, max: 2500, step: 50, unit: ' kg', digits: 0 },
-          { kind: 'slider', label: 'Block volume', path: 'buoyancy.blockVolume', min: 0.5, max: 3.0, step: 0.1, unit: ' m³', digits: 1 },
+          { kind: 'slider', label: 'Block mass', path: 'buoyancy.blockMass', min: 0.5, max: 15, step: 0.5, unit: ' kg', digits: 1 },
+          { kind: 'slider', label: 'Block volume', path: 'buoyancy.blockVolume', min: 0.001, max: 0.02, step: 0.001, unit: ' m³', digits: 3 },
           { kind: 'toggle', label: 'Show force vectors', path: 'buoyancy.showVectors' },
         ];
       }
@@ -175,9 +179,9 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
       }
       if (config.mode === 'bernoulli') {
         return [
-          { kind: 'slider', label: 'Flow rate Q', path: 'bernoulli.flowRate', min: 0.05, max: 0.6, step: 0.02, unit: ' m³/s', digits: 2 },
-          { kind: 'slider', label: 'Inlet diameter d₁', path: 'bernoulli.diameter1', min: 0.2, max: 0.8, step: 0.05, unit: ' m', digits: 2 },
-          { kind: 'slider', label: 'Throat diameter d₂', path: 'bernoulli.diameter2', min: 0.1, max: 0.5, step: 0.02, unit: ' m', digits: 2 },
+          { kind: 'slider', label: 'Flow rate Q', path: 'bernoulli.flowRate', min: 0.005, max: 0.08, step: 0.005, unit: ' m³/s', digits: 3 },
+          { kind: 'slider', label: 'Inlet diameter d₁', path: 'bernoulli.diameter1', min: 0.4, max: 1.6, step: 0.05, unit: ' m', digits: 2 },
+          { kind: 'slider', label: 'Throat diameter d₂', path: 'bernoulli.diameter2', min: 0.2, max: 0.8, step: 0.05, unit: ' m', digits: 2 },
         ];
       }
       return [
@@ -201,14 +205,14 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
         ];
       }
       return [
-        { kind: 'slider', label: 'Launch speed v₀', path: 'escape.launchVelocity', min: 2, max: 16, step: 0.2, unit: ' km/s', digits: 1 },
+        { kind: 'slider', label: 'Launch speed v₀', path: 'escape.launchVelocity', min: 1, max: 10, step: 0.1, unit: ' u/s', digits: 1 },
         { kind: 'slider', label: 'Launch angle', path: 'escape.launchAngle', min: 0, max: 90, step: 5, unit: '°', digits: 0 },
       ];
 
     case 'thermo':
       return [
-        { kind: 'slider', label: 'Temperature T', path: 'temperature', min: 100, max: 1000, step: 20, unit: ' K', digits: 0 },
-        { kind: 'slider', label: 'Volume V', path: 'volume', min: 0.3, max: 1.0, step: 0.05, digits: 2 },
+        { kind: 'slider', label: 'Temperature T', path: 'temperature', min: 0.5, max: 10, step: 0.2, unit: ' u', digits: 1 },
+        { kind: 'slider', label: 'Volume V', path: 'volume', min: 1.0, max: 5.0, step: 0.1, unit: ' L', digits: 1 },
         { kind: 'slider', label: 'Particles N', path: 'particleCount', min: 20, max: 160, step: 10, digits: 0 },
         ...(config.mode === 'piston-engine' ? [{ kind: 'toggle' as const, label: 'Auto Carnot cycle', path: 'autoCycle' }] : []),
       ];
@@ -367,6 +371,7 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
       if (config.mode === 'rolling-race') {
         return [
           { kind: 'slider', label: 'Incline angle θ', path: 'inclineAngle', min: 10, max: 55, step: 1, unit: '°', digits: 0 },
+          { kind: 'slider', label: 'Body radius R', path: 'radius', min: 0.3, max: 1.5, step: 0.1, unit: ' m', digits: 1 },
           { kind: 'slider', label: 'Gravity g', path: 'gravity', min: 1.6, max: 20, step: 0.2, unit: ' m/s²', digits: 1 },
           { kind: 'toggle', label: 'Show v & 2v vectors', path: 'showVelocityVectors' },
         ];
@@ -376,6 +381,7 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
           { kind: 'slider', label: 'Mass arm radius r', path: 'armRadius', min: 0.4, max: 2.3, step: 0.05, unit: ' m', digits: 2 },
           { kind: 'slider', label: 'External torque τ', path: 'appliedTorque', min: -12, max: 12, step: 0.5, unit: ' N·m', digits: 1 },
           { kind: 'slider', label: 'End mass m', path: 'mass', min: 0.5, max: 5.0, step: 0.5, unit: ' kg', digits: 1 },
+          { kind: 'slider', label: 'Initial ω₀', path: 'initialOmega', min: 0.5, max: 10, step: 0.5, unit: ' rad/s', digits: 1 },
         ];
       }
       return [
@@ -423,6 +429,9 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
           { kind: 'slider', label: 'Slit spacing d', path: 'slitSeparation', min: 0.2, max: 1.2, step: 0.05, unit: ' mm', digits: 2 },
           { kind: 'slider', label: 'Screen distance D', path: 'screenDistance', min: 0.5, max: 3.0, step: 0.1, unit: ' m', digits: 1 },
           { kind: 'slider', label: 'Glass slab t', path: 'slabThickness', min: 0, max: 6, step: 0.2, unit: ' μm', digits: 1 },
+          ...(config.slabThickness > 0
+            ? [{ kind: 'slider' as const, label: 'Slab index n', path: 'slabRefractiveIndex', min: 1.2, max: 2.0, step: 0.05, digits: 2 }]
+            : []),
         ];
       }
       if (config.mode === 'diffraction') {
@@ -466,6 +475,7 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
           { kind: 'slider', label: 'Magnetic field B', path: 'bField', min: 0.5, max: 3.0, step: 0.1, unit: ' T', digits: 1 },
           { kind: 'slider', label: 'Dee gap voltage', path: 'deeVoltage', min: 5, max: 30, step: 1, unit: ' kV', digits: 0 },
           { kind: 'slider', label: 'Ion mass m', path: 'mass', min: 0.5, max: 3.0, step: 0.1, unit: ' u', digits: 1 },
+          { kind: 'slider', label: 'Ion charge q', path: 'charge', min: -1, max: 1, step: 2, unit: ' e', digits: 0 },
         ];
       }
       if (config.mode === 'velocity-selector') {
@@ -473,6 +483,7 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
           { kind: 'slider', label: 'Particle speed v', path: 'particleSpeed', min: 1, max: 14, step: 0.2, unit: ' m/s', digits: 1 },
           { kind: 'slider', label: 'Electric field E', path: 'eField', min: 1, max: 14, step: 0.5, unit: ' V/m', digits: 1 },
           { kind: 'slider', label: 'Magnetic field B', path: 'bField', min: 0.4, max: 3.0, step: 0.1, unit: ' T', digits: 1 },
+          { kind: 'slider', label: 'Particle charge q', path: 'charge', min: -1, max: 1, step: 2, unit: ' e', digits: 0 },
         ];
       }
       return [
@@ -504,12 +515,15 @@ export function getControlsForConfig(config: PhysicsConfig): ControlDef[] {
           { kind: 'slider', label: 'Cold end T_C', path: 'tCold', min: 0, max: 60, step: 5, unit: ' °C', digits: 0 },
           { kind: 'slider', label: 'Slab 1 k₁', path: 'k1', min: 20, max: 400, step: 10, unit: ' W/mK', digits: 0 },
           { kind: 'slider', label: 'Slab 2 k₂', path: 'k2', min: 20, max: 400, step: 10, unit: ' W/mK', digits: 0 },
+          { kind: 'slider', label: 'Slab 1 L₁', path: 'l1', min: 0.05, max: 0.5, step: 0.05, unit: ' m', digits: 2 },
+          { kind: 'slider', label: 'Slab 2 L₂', path: 'l2', min: 0.05, max: 0.5, step: 0.05, unit: ' m', digits: 2 },
         ];
       }
       if (config.mode === 'doppler') {
         return [
           { kind: 'slider', label: 'Source speed v_s', path: 'sourceSpeed', min: 0, max: 420, step: 10, unit: ' m/s', digits: 0 },
           { kind: 'slider', label: 'Observer speed v_o', path: 'observerSpeed', min: -120, max: 120, step: 10, unit: ' m/s', digits: 0 },
+          { kind: 'slider', label: 'Wave speed v', path: 'waveSpeed', min: 200, max: 500, step: 10, unit: ' m/s', digits: 0 },
           { kind: 'slider', label: 'Source freq f₀', path: 'sourceFreq', min: 200, max: 1000, step: 25, unit: ' Hz', digits: 0 },
         ];
       }

@@ -772,9 +772,9 @@ export class FluidsDiagram {
     canvas.drawArrow(0, this.sphereY, 0, this.sphereY - Fg * scale, '#ef4444', 'Fg');
     // Buoyancy (up)
     canvas.drawArrow(0, this.sphereY, 0, this.sphereY + Fb * scale, '#06b6d4', 'Fb');
-    // Viscous Drag (up)
+    // Viscous Drag (up, stacked cleanly above Fb so arrow length = Fd)
     if (Fd > 0.05) {
-      canvas.drawArrow(0, this.sphereY, 0, this.sphereY + (Fb + Fd) * scale, '#a855f7', 'Fd', {
+      canvas.drawArrow(0, this.sphereY + Fb * scale, 0, this.sphereY + (Fb + Fd) * scale, '#a855f7', 'Fd', {
         labelOffset: 25
       });
     }

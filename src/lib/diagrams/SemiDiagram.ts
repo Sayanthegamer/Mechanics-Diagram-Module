@@ -112,9 +112,15 @@ export class SemiDiagram {
 
   public setConfig(config: SemiConfig): void {
     const isNewMode = !this.config || this.config.mode !== config.mode;
+    const carrierChanged =
+      !isNewMode &&
+      (this.config.dopingLevel !== config.dopingLevel ||
+        this.config.bjtType !== config.bjtType);
     this.config = config;
     if (isNewMode) {
       this.resetState();
+    } else if (carrierChanged) {
+      this.initializeParticles();
     }
   }
 
@@ -352,8 +358,9 @@ export class SemiDiagram {
 
     let vIn = 0;
     if (this.config.zenerInputSourceType === 'ac') {
-      // AC source amplitude 12V to demonstrate clamping/clipping
-      vIn = 12.0 * Math.sin(2 * Math.PI * freq * this.t);
+      // Scale AC visual phase so 50 Hz renders smoothly without Nyquist aliasing at 60 FPS
+      const visualPhaseRate = Math.min(2 * Math.PI * freq, 2 * Math.PI * 1.2 * (freq / 50));
+      vIn = 12.0 * Math.sin(visualPhaseRate * this.t);
     } else {
       // DC source
       vIn = this.config.zenerBiasDC ?? 0.0;
@@ -442,7 +449,7 @@ export class SemiDiagram {
     });
 
     const ledColor = this.config.ledColor || 'red';
-    const vKnee = ledColor === 'blue' ? 3.0 : ledColor === 'green' ? 2.2 : 1.8;
+    const vKnee = ledColor === 'blue' ? 3.2 : ledColor === 'green' ? 2.2 : 1.8;
     const bias = this.config.biasVoltage;
 
     // Depletion width W
@@ -583,7 +590,7 @@ export class SemiDiagram {
       let high = V_oc;
       for (let iter = 0; iter < 15; iter++) {
         V = (low + high) / 2;
-        const f = I_sc - I_0 * (Math.exp(V / V_T) - 1) - V / R_load;
+        const f = I_sc - I_0 * (Math.exp(V / V_T) - 1) - (V / R_load) * 1000;
         if (f > 0) {
           low = V;
         } else {
@@ -1122,9 +1129,10 @@ export class SemiDiagram {
     const R = this.config.loadResistance;
     const C = this.config.filterCapacitance * 1e-6; // convert uF to Farads
 
-    // AC input: amplitude 10V
+    // AC input: amplitude 10V, time-scaled for alias-free oscilloscope waveforms
     const vAmplitude = 10.0;
-    const vIn = vAmplitude * Math.sin(2 * Math.PI * freq * this.t);
+    const visualPhaseRate = Math.min(2 * Math.PI * freq, 2 * Math.PI * 1.2 * (freq / 50));
+    const vIn = vAmplitude * Math.sin(visualPhaseRate * this.t);
 
     const isFullWave = this.config.mode === 'full-wave';
     const diodeThreshold = 0.7;
@@ -1135,9 +1143,10 @@ export class SemiDiagram {
 
     const drop = isFullWave ? 2 * diodeThreshold : diodeThreshold;
     
-    // Calculate what vOut would decay to during this step if the diode did not conduct
+    // Match effective decay time constant to visual AC period (freq / 1.2x slowdown)
     const tau = R * C;
-    const vOutDecayed = tau > 0 ? this.vOut * Math.exp(-dt / tau) : 0;
+    const visualDt = freq > 1.2 ? dt * (1.2 / 50) : dt;
+    const vOutDecayed = tau > 0 ? this.vOut * Math.exp(-visualDt / tau) : 0;
     
     // Diode conducts if source voltage exceeds the decayed capacitor voltage
     const isConducting = (vRect - drop) > vOutDecayed;
@@ -1690,7 +1699,8 @@ export class SemiDiagram {
     this.drawDotsAlongPath(ctx, localLoop, this.loadPhase);
 
     const freq = this.config.acFrequency;
-    const vIn = Math.sin(2 * Math.PI * freq * this.t);
+    const visualPhaseRate = Math.min(2 * Math.PI * freq, 2 * Math.PI * 1.2 * (freq / 50));
+    const vIn = 10.0 * Math.sin(visualPhaseRate * this.t);
     const drop = 1.4;
 
     // 2. Draw Generator Loop (only active when conducting)

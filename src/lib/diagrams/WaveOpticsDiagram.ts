@@ -300,8 +300,7 @@ export class WaveOpticsDiagram {
       ctx.strokeStyle = '#10b981';
       ctx.beginPath();
       for (let x = xMid; x <= xAna; x += 2) {
-        const amp = prevAmp * Math.sin(0.08 * x - this.time * 5);
-        const y = cy + amp * Math.cos(mRad);
+        const y = cy + prevAmp * Math.sin(0.08 * x - this.time * 5);
         if (x === xMid) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -370,23 +369,38 @@ export class WaveOpticsDiagram {
     ctx.beginPath();
 
     if (this.config.mode === 'polarization') {
+      const mRad = (this.config.middleAngle * Math.PI) / 180;
+      const malusRatio = (deg: number) => {
+        const aRad = (deg * Math.PI) / 180;
+        if (this.config.useMiddlePolarizer) {
+          return 0.5 * Math.cos(mRad) ** 2 * Math.cos(aRad - mRad) ** 2;
+        }
+        return 0.5 * Math.cos(aRad) ** 2;
+      };
       for (let deg = 0; deg <= 180; deg += 2) {
-        const I = Math.cos((deg * Math.PI) / 180) ** 2;
+        const I = malusRatio(deg);
         const x = padL + (deg / 180) * pw;
-        const y = 10 + ph - I * ph;
+        const y = 10 + ph - (I / 0.5) * ph;
         if (deg === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
-      const curX = padL + ((this.config.analyzerAngle % 180) / 180) * pw;
-      const curY = 10 + ph - Math.cos((this.config.analyzerAngle * Math.PI) / 180) ** 2 * ph;
+      const clampedAngle = Math.min(180, Math.max(0, this.config.analyzerAngle));
+      const curX = padL + (clampedAngle / 180) * pw;
+      const curY = 10 + ph - (malusRatio(clampedAngle) / 0.5) * ph;
       ctx.fillStyle = '#f43f5e';
       ctx.beginPath();
       ctx.arc(curX, curY, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = text;
       ctx.font = '10px JetBrains Mono, monospace';
-      ctx.fillText("Malus's Law: I(θ) = I₁ cos²θ (0° to 180°)", padL + 8, 22);
+      ctx.fillText(
+        this.config.useMiddlePolarizer
+          ? `3-Polarizer Malus Law: I/I₀ = ½ cos²(${this.config.middleAngle.toFixed(0)}°) cos²(θ - ${this.config.middleAngle.toFixed(0)}°)`
+          : "Malus's Law: I/I₀ = ½ cos²θ (0° to 180°)",
+        padL + 8,
+        22
+      );
     } else if (this.config.mode === 'ydse') {
       const { betaMm, slabShiftMm } = this.getYdseMetrics();
       for (let i = 0; i <= 200; i++) {

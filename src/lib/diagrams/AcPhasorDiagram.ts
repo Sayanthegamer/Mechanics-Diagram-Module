@@ -182,8 +182,8 @@ export class AcPhasorDiagram {
     ctx.strokeRect(padL, 10, pw, ph);
 
     const { f0, R } = this.solveLcr();
-    const fMin = Math.max(5, f0 * 0.2);
-    const fMax = f0 * 2.2;
+    const fMin = Math.max(5, Math.min(this.config.frequency * 0.8, f0 * 0.2));
+    const fMax = Math.max(this.config.frequency * 1.15, f0 * 2.2);
     const iMax = this.config.vPeak / R;
 
     // Resonance curve I_peak(f)
@@ -200,7 +200,7 @@ export class AcPhasorDiagram {
     }
     ctx.stroke();
 
-    // f0 dashed line
+    // f0 dashed line & half-power bandwidth (-3 dB => I = I_max / √2) in resonance-curve mode
     const x0 = padL + ((f0 - fMin) / (fMax - fMin)) * pw;
     ctx.strokeStyle = '#10b981';
     ctx.setLineDash([3, 3]);
@@ -209,6 +209,34 @@ export class AcPhasorDiagram {
     ctx.lineTo(x0, 10 + ph);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    const { qFactor } = this.solveLcr();
+    if (this.config.mode === 'resonance-curve') {
+      const yHalf = 10 + ph - (1 / Math.SQRT2) * ph * 0.9;
+      const bw = f0 / Math.max(0.1, qFactor);
+      const f1 = f0 - bw / 2;
+      const f2 = f0 + bw / 2;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padL, yHalf);
+      ctx.lineTo(padL + pw, yHalf);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (const fEdge of [f1, f2]) {
+        if (fEdge >= fMin && fEdge <= fMax) {
+          const xe = padL + ((fEdge - fMin) / (fMax - fMin)) * pw;
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(xe, yHalf, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText(`Δf = ${bw.toFixed(1)} Hz  |  Q = ${qFactor.toFixed(2)} (I_max/√2)`, padL + 8, 36);
+    }
 
     // Active operating frequency marker
     const cur = this.solveLcr();
@@ -221,6 +249,12 @@ export class AcPhasorDiagram {
 
     ctx.fillStyle = text;
     ctx.font = '10px JetBrains Mono, monospace';
-    ctx.fillText(`Series LCR Resonance Curve I(f)  |  Peak at f₀ = ${f0.toFixed(1)} Hz`, padL + 8, 22);
+    ctx.fillText(
+      this.config.mode === 'resonance-curve'
+        ? `Resonance & Bandwidth I(f)  |  f₀ = ${f0.toFixed(1)} Hz`
+        : `Series LCR Resonance Curve I(f)  |  Peak at f₀ = ${f0.toFixed(1)} Hz`,
+      padL + 8,
+      22
+    );
   }
 }

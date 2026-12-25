@@ -11,8 +11,9 @@ export class WaveDiagram {
   }
 
   public setConfig(config: WaveConfig): void {
+    const typeChanged = !this.config || this.config.waveType !== config.waveType;
     this.config = config;
-    this.resetState();
+    if (typeChanged) this.resetState();
   }
 
   public resetState(): void {
@@ -23,9 +24,10 @@ export class WaveDiagram {
     this.t += dt;
     if (this.config && this.config.waveType === 'superposition') {
       const pA = this.config.superposition.pulseA;
-      // Pulse travels from -3.5 to 3.5, total path = 7.0
-      // Time to cross = 7.0 / speed. Adding small padding to let them go off-screen
-      const limitT = 7.2 / pA.speed;
+      const pB = this.config.superposition.pulseB;
+      const minSpd = Math.max(0.1, Math.min(Math.abs(pA.speed), Math.abs(pB.speed)));
+      // Let both pulses complete their crossing across the 7.2 unit window
+      const limitT = 7.2 / minSpd;
       if (this.t > limitT) {
         this.t = 0;
       }

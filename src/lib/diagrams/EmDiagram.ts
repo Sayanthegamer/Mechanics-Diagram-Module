@@ -103,12 +103,12 @@ export class EmDiagram {
   }
 
   public setConfig(config: EmConfig): void {
-    const isNew = this.config !== config;
+    const modeChanged = !this.config || this.config.charges.length !== config.charges.length || this.config.bField !== config.bField || this.config.slicePlane !== config.slicePlane;
     this.config = config;
-    if (isNew) {
+    if (modeChanged && this.particles.length === 0) {
       this.resetState();
     } else {
-      // Just copy charges to reflect coordinate updates without clearing particles/history
+      // Reflect charge coordinate updates without wiping active particle trails
       this.charges = this.config.charges.map(c => ({ ...c }));
     }
   }
@@ -643,7 +643,7 @@ export class EmDiagram {
 
   public fireParticle(): void {
     if (!this.config) return;
-    const yaw = this.config.launchYaw !== undefined ? this.config.launchYaw : this.config.gunAngle;
+    const yaw = this.config.gunAngle !== undefined ? this.config.gunAngle : (this.config.launchYaw ?? 0);
     const pitch = this.config.launchPitch !== undefined ? this.config.launchPitch : 0;
     const yawRad = yaw * Math.PI / 180;
     const pitchRad = pitch * Math.PI / 180;
@@ -1129,7 +1129,7 @@ export class EmDiagram {
 
     // Draw particle gun turret in 3D
     if (this.config) {
-      const yaw = this.config.launchYaw !== undefined ? this.config.launchYaw : this.config.gunAngle;
+      const yaw = this.config.gunAngle !== undefined ? this.config.gunAngle : (this.config.launchYaw ?? 0);
       const pitch = this.config.launchPitch !== undefined ? this.config.launchPitch : 0;
       const yawRad = yaw * Math.PI / 180;
       const pitchRad = pitch * Math.PI / 180;

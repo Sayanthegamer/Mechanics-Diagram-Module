@@ -644,40 +644,41 @@ export class GraphModule {
     this.ctx.lineTo(cx, cy + r);
     this.ctx.stroke();
 
-    // Draw Phasor Vectors and guide lines
+    // Draw Phasor Vectors and guide lines (true rotating circle with per-quantity normalization)
     const drawPhasor = (key: 'flux' | 'emf' | 'current', color: string, isCos: boolean = false) => {
       const val = currentPt[key];
       const theta = currentPt.x;
-      
+
       let amplitude = 0;
       history.forEach(pt => amplitude = Math.max(amplitude, Math.abs(pt[key])));
-      
+      if (amplitude < 1e-6) return;
+
+      // Normalize each quantity to a distinct visual ring so small flux isn't crushed by high-voltage emf
+      const ringScale = key === 'emf' ? 0.92 : key === 'current' ? 0.72 : 0.56;
+      const R_scaled = r * ringScale;
+      // Keep phasor tip strictly on its ring: y = cy - R*sin(angle), x = cx + R*cos(angle)
+      const angle = isCos ? theta + Math.PI / 2 : theta;
+      const tip_x = cx + R_scaled * Math.cos(angle);
+      const tip_y = cy - R_scaled * Math.sin(angle);
+
       this.ctx.strokeStyle = color;
       this.ctx.lineWidth = 2.5;
       this.ctx.beginPath();
-      
-      // Let's use simple proportional radius
-      const R_scaled = r * (amplitude / maxVal);
-      
-      // The requirement: "Dashed lines connecting the tips of rotating vectors on the left to the corresponding start points of the sine waves"
-      const tip_y = getY(val);
-      const tip_x = cx + R_scaled * Math.cos(isCos ? theta : theta - Math.PI/2); // Just use something that rotates
-      
       this.ctx.moveTo(cx, cy);
       this.ctx.lineTo(tip_x, tip_y);
       this.ctx.stroke();
 
-      // Guide line
+      // Guide line from phasor tip to graph axis
       this.ctx.beginPath();
       this.ctx.setLineDash([4, 4]);
-      this.ctx.strokeStyle = `${color}88`; // slightly transparent
+      this.ctx.strokeStyle = `${color}88`;
       this.ctx.lineWidth = 1;
       this.ctx.moveTo(tip_x, tip_y);
       this.ctx.lineTo(padding.left, tip_y);
       this.ctx.stroke();
       this.ctx.setLineDash([]);
-      
-      // Arrow head at tip
+
+      // Dot at tip
       this.ctx.fillStyle = color;
       this.ctx.beginPath();
       this.ctx.arc(tip_x, tip_y, 3, 0, Math.PI * 2);
@@ -854,13 +855,13 @@ export class GraphModule {
 
     if (mode === 'buoyancy') {
       history.forEach((d) => {
-        const pKpa = d.pressureGauge / 1000 - 101.3;
+        const pKpa = d.pressureGauge / 1000 - 101.325;
         yMin = Math.min(yMin, d.blockY, d.blockVy, pKpa);
         yMax = Math.max(yMax, d.blockY, d.blockVy, pKpa);
       });
     } else if (mode === 'pascal') {
       history.forEach((d) => {
-        const pKpa = d.pressureGauge / 1000 - 101.3;
+        const pKpa = d.pressureGauge / 1000 - 101.325;
         yMin = Math.min(yMin, d.piston1Y ?? 0, d.piston2Y ?? 0, pKpa);
         yMax = Math.max(yMax, d.piston1Y ?? 0, d.piston2Y ?? 0, pKpa);
       });
@@ -977,11 +978,11 @@ export class GraphModule {
     if (mode === 'buoyancy') {
       plotCurve((d) => d.blockY, '#f59e0b', 'Block Y (m)', 0);
       plotCurve((d) => d.blockVy, '#22d3ee', 'Velocity Y (m/s)', 1);
-      plotCurve((d) => d.pressureGauge / 1000 - 101.3, '#8b5cf6', 'Gauge P (kPa)', 2);
+      plotCurve((d) => d.pressureGauge / 1000 - 101.325, '#8b5cf6', 'Gauge P (kPa)', 2);
     } else if (mode === 'pascal') {
       plotCurve((d) => d.piston1Y ?? 0, '#f59e0b', 'Piston 1 Y (m)', 0);
       plotCurve((d) => d.piston2Y ?? 0, '#22d3ee', 'Piston 2 Y (m)', 1);
-      plotCurve((d) => d.pressureGauge / 1000 - 101.3, '#8b5cf6', 'Fluid P (kPa)', 2);
+      plotCurve((d) => d.pressureGauge / 1000 - 101.325, '#8b5cf6', 'Fluid P (kPa)', 2);
     } else if (mode === 'bernoulli') {
       plotCurve((d) => d.v1 ?? 0, '#f59e0b', 'Inlet Speed v1 (m/s)', 0);
       plotCurve((d) => d.v2 ?? 0, '#22d3ee', 'Throat Speed v2 (m/s)', 1);
@@ -2166,6 +2167,8 @@ export class GraphModule {
       this.drawLedIV(currentBiasVoltage, config.ledColor || 'red');
     } else if (config.mode === 'solar') {
       this.drawSolarIV(config, currentBiasVoltage);
+    } else if (config.mode === 'zener') {
+      this.drawZenerIV(config, currentBiasVoltage);
     } else if (config.mode === 'bjt') {
       if ((config.bjtGraphTab ?? 'input') === 'input') {
         this.drawBjtInput(config);
@@ -2577,6 +2580,112 @@ export class GraphModule {
       this.ctx.fillText('Blocked / No Carrier Generation', padding.left + 10, padding.top + 10);
     }
 
+    this.ctx.restore();
+  }
+
+  private drawZenerIV(config: any, vIn: number): void {
+    this.clear();
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    const isDark = this.theme === 'dark';
+    const axisColor = isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.25)';
+    const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.06)';
+    const textColor = isDark ? '#9ca3af' : '#4b5563';
+
+    const padding = { top: 28, right: 24, bottom: 28, left: 50 };
+    const graphWidth = width - padding.left - padding.right;
+    const graphHeight = height - padding.top - padding.bottom;
+
+    const vZ = config.zenerVoltage ?? 5.0;
+    const rL = config.loadResistance ?? 1000;
+    const rS = 220;
+    const vMin = -12;
+    const vMax = 3;
+    const iMin = -60;
+    const iMax = 60;
+
+    const getX = (v: number) => padding.left + ((v - vMin) / (vMax - vMin)) * graphWidth;
+    const getY = (i: number) => padding.top + (1 - (i - iMin) / (iMax - iMin)) * graphHeight;
+
+    this.ctx.save();
+    this.ctx.strokeStyle = gridColor;
+    this.ctx.lineWidth = 1;
+    for (let v = vMin; v <= vMax; v += 3) {
+      const sx = getX(v);
+      this.ctx.beginPath();
+      this.ctx.moveTo(sx, padding.top);
+      this.ctx.lineTo(sx, height - padding.bottom);
+      this.ctx.stroke();
+      this.ctx.fillStyle = textColor;
+      this.ctx.font = '9px JetBrains Mono, monospace';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(`${v}V`, sx, height - padding.bottom + 14);
+    }
+
+    // Axes
+    this.ctx.strokeStyle = axisColor;
+    this.ctx.lineWidth = 1.5;
+    this.ctx.beginPath();
+    this.ctx.moveTo(getX(0), padding.top);
+    this.ctx.lineTo(getX(0), height - padding.bottom);
+    this.ctx.moveTo(padding.left, getY(0));
+    this.ctx.lineTo(width - padding.right, getY(0));
+    this.ctx.stroke();
+
+    // Zener I-V characteristic (forward knee at +0.7 V, sharp breakdown at -V_Z)
+    const evalI = (v: number): number => {
+      if (v >= 0.7) return Math.min(iMax, (v - 0.7) * 80);
+      if (v <= -vZ) return Math.max(iMin, (v + vZ) * 90);
+      return -0.2;
+    };
+
+    this.ctx.strokeStyle = '#0ea5e9';
+    this.ctx.lineWidth = 2.5;
+    this.ctx.beginPath();
+    for (let s = 0; s <= 180; s++) {
+      const v = vMin + (s / 180) * (vMax - vMin);
+      const sx = getX(v);
+      const sy = getY(evalI(v));
+      if (s === 0) this.ctx.moveTo(sx, sy);
+      else this.ctx.lineTo(sx, sy);
+    }
+    this.ctx.stroke();
+
+    // Breakdown marker line at -V_Z
+    this.ctx.strokeStyle = '#f59e0b';
+    this.ctx.setLineDash([4, 4]);
+    this.ctx.beginPath();
+    this.ctx.moveTo(getX(-vZ), padding.top);
+    this.ctx.lineTo(getX(-vZ), height - padding.bottom);
+    this.ctx.stroke();
+    this.ctx.setLineDash([]);
+
+    // Active operating point from current circuit divider bias (Zener cathode = -v_diode)
+    const divider = rL / (rS + rL);
+    let vOut = vIn * divider;
+    let iZ_mA = 0;
+    if (vIn >= 0 && vIn * divider > vZ) {
+      vOut = vZ;
+      iZ_mA = ((vIn - vZ) / rS - vZ / rL) * 1000;
+    } else if (vIn < 0 && vIn * divider < -0.7) {
+      vOut = -0.7;
+      iZ_mA = ((vIn + 0.7) / rS + 0.7 / rL) * 1000;
+    }
+    const opV = Math.max(vMin, Math.min(vMax, -vOut));
+    const opI = Math.max(iMin, Math.min(iMax, -iZ_mA));
+    this.ctx.fillStyle = '#f43f5e';
+    this.ctx.beginPath();
+    this.ctx.arc(getX(opV), getY(opI), 5, 0, Math.PI * 2);
+    this.ctx.fill();
+
+    this.ctx.fillStyle = isDark ? '#eee' : '#111';
+    this.ctx.font = 'bold 10px JetBrains Mono, monospace';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText(
+      `Zener I-V Curve  |  V_Z = ${vZ.toFixed(1)} V  |  V_out = ${vOut.toFixed(2)} V  |  I_Z = ${Math.abs(iZ_mA).toFixed(1)} mA`,
+      padding.left + 8,
+      padding.top - 10
+    );
     this.ctx.restore();
   }
 
